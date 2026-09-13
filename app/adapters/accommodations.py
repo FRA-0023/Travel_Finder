@@ -18,13 +18,14 @@ class AccommodationAdapter:
         try:
             async with AsyncSession(impersonate="chrome110") as session:
                 loc_url = f"https://{settings.rapidapi_booking_host}/v1/hotels/locations"
-                loc_params = {"name": query.destination, "locale": "en-gb"}
+                search_target = query.hotel_city if query.hotel_city else query.destination
+                loc_params = {"name": search_target, "locale": "en-gb"}
                 loc_resp = await session.get(loc_url, params=loc_params, headers=headers)
                 loc_resp.raise_for_status()
                 loc_data = loc_resp.json()
                 
                 if not loc_data:
-                    print(f"Booking.com: No location found for {query.destination}")
+                    print(f"Booking.com: No location found for {search_target}")
                     return []
                 
                 # Prendi il primo risultato (città)
@@ -39,13 +40,11 @@ class AccommodationAdapter:
                 
                 categories_str = ",".join(cat_filters) if cat_filters else ""
 
-                # Determina la data di checkout (se assente, +1 giorno)
+                # Determina la data di checkout tramite query.nights
                 from datetime import datetime, timedelta
-                checkin = query.date
-                checkout = query.return_date
-                if not checkout:
-                    checkin_dt = datetime.strptime(checkin, "%Y-%m-%d")
-                    checkout = (checkin_dt + timedelta(days=1)).strftime("%Y-%m-%d")
+                checkin = query.date_from
+                checkin_dt = datetime.strptime(checkin, "%Y-%m-%d")
+                checkout = (checkin_dt + timedelta(days=query.nights)).strftime("%Y-%m-%d")
 
                 search_params = {
                     "page_number": "0",
@@ -54,11 +53,11 @@ class AccommodationAdapter:
                     "units": "metric",
                     "checkin_date": checkin,
                     "checkout_date": checkout,
-                    "room_number": "1",
+                    "room_number": str(query.rooms) if query.rooms else "1",
                     "adults_number": str(query.adults),
                     "locale": "en-gb",
                     "filter_by_currency": "EUR",
-                    "order_by": "popularity"
+                    "order_by": query.order_by if query.order_by else "popularity"
                 }
                 
                 if categories_str:
@@ -70,8 +69,10 @@ class AccommodationAdapter:
                 
                 results = search_resp.json().get("result", [])
                 
+                # Parsing basilare della risposta di Booking
                 deals = []
-                for hotel in results:
+                results = search_resp.json().get("result", [])
+                for hotel in results[:10]:
                     name = hotel.get("hotel_name")
                     price = float(hotel.get("min_total_price", 0))
                     
@@ -82,16 +83,18 @@ class AccommodationAdapter:
                     if query.max_price_eur and price > query.max_price_eur:
                         continue
                         
+                    url = hotel.get("url") or hotel.get("link") or f"https://www.booking.com/searchresults.html?dest_id={dest_id}&dest_type={dest_type}&checkin={checkin}&checkout={checkout}"
+                    
+                    ctx = f"{checkin} to {checkout} | {search_target.capitalize()} ({query.nights}N)"
+                    
                     deals.append(TravelDeal(
                         id=f"BKG_{hotel.get('hotel_id')}",
-                        provider="Booking.com",
+                        provider="Booking.com Hotels",
+                        matrix_context=ctx,
                         price_eur=price,
                         accommodation_name=name,
-                        deep_link=hotel.get("url", "https://booking.com")
+                        deep_link=url
                     ))
-                    
-                    if len(deals) >= 10: # Limit to top 10
-                        break
                 
                 return deals
         except Exception as e:

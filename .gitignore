@@ -1,0 +1,7 @@
+
+redis_data/
+*.pyc
+__pycache__/
+.env
+.env.*
+!.env.example
