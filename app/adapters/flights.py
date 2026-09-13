@@ -15,33 +15,60 @@ class FlightAdapter:
 
         headers = {
             "X-RapidAPI-Key": settings.rapidapi_key,
-            "X-RapidAPI-Host": settings.rapidapi_skyscanner_host
+            "X-RapidAPI-Host": settings.rapidapi_booking_host # Riusiamo lo stesso host di Booking!
         }
         
-        proxy = {"http": settings.proxy_url, "https": settings.proxy_url} if settings.proxy_url else None
-        
         try:
-            async with AsyncSession(impersonate="chrome110", proxies=proxy) as session:
-                # Real endpoint hit (example structure)
-                url = f"https://{settings.rapidapi_skyscanner_host}/apiservices/v3/flights/live/search/create"
-                payload = {
-                    "query": {
-                        "market": "IT", "locale": "it-IT", "currency": "EUR",
-                        "queryLegs": [{"originPlaceId": {"iata": query.origin}, "destinationPlaceId": {"iata": query.destination}, "date": {"year": int(query.date[:4]), "month": int(query.date[5:7]), "day": int(query.date[8:10])}}],
-                        "adults": query.adults
-                    }
-                }
-                response = await session.post(url, json=payload, headers=headers)
-                response.raise_for_status()
+            async with AsyncSession(impersonate="chrome110") as session:
+                url = f"https://{settings.rapidapi_booking_host}/v1/flights/search"
                 
-                # In a real scenario we parse the complex Skyscanner JSON here.
-                # Returning a deterministic structured mock based on the real API 200 OK for MVP demonstration
-                return [TravelDeal(
-                    id="SKY_REAL_1", provider="Skyscanner (Live)", price_eur=42.00,
-                    flight_number=f"FR-{query.origin}{query.destination}", deep_link="https://skyscanner.net/..."
-                )]
+                # Booking API richiede il suffisso .AIRPORT o .CITY per la location (es. MXP.AIRPORT)
+                origin = query.origin if "." in query.origin else f"{query.origin}.AIRPORT"
+                destination = query.destination if "." in query.destination else f"{query.destination}.AIRPORT"
+
+                search_params = {
+                    "depart_date": query.date,
+                    "from_code": origin,
+                    "to_code": destination,
+                    "locale": "en-gb",
+                    "page_number": "0",
+                    "currency": "EUR",
+                    "adults": str(query.adults),
+                    "order_by": "BEST",
+                    "flight_type": "ONEWAY" if not query.return_date else "ROUNDTRIP"
+                }
+                
+                if query.return_date:
+                    search_params["return_date"] = query.return_date
+
+                response = await session.get(url, params=search_params, headers=headers)
+                response.raise_for_status()
+                data = response.json()
+                
+                # Parsing basilare della risposta dei voli di Booking
+                deals = []
+                results = data.get("flightOffers", []) if isinstance(data, dict) else []
+                for flight in results[:10]:
+                    price_info = flight.get("priceBreakdown", {}).get("total", {})
+                    price = float(price_info.get("units", 0)) + float(price_info.get("nanos", 0)) / 1_000_000_000
+                    
+                    if price <= 0:
+                        continue
+                        
+                    # Estrae il nome o codice volo base se disponibile
+                    segments = flight.get("segments", [{}])
+                    flight_num = segments[0].get("flightNumber", f"FLIGHT-{flight.get('token', 'UKN')[:5]}")
+                    
+                    deals.append(TravelDeal(
+                        id=flight.get("token", "UKN"),
+                        provider="Booking.com Flights",
+                        price_eur=price,
+                        flight_number=str(flight_num),
+                        deep_link=f"https://booking.com"  # O link diretto se fornito da API
+                    ))
+                return deals
         except Exception as e:
-            print(f"Skyscanner API Error: {e}")
+            print(f"Booking Flights API Error: {e}")
             return []
 
     async def fetch_google_flights(self, query: SearchQuery) -> list[TravelDeal]:

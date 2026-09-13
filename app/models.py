@@ -8,6 +8,9 @@ class SearchQuery(BaseModel):
     date: str
     return_date: Optional[str] = None
     adults: int = 1
+    # Filtri Hotel
+    min_stars: Optional[int] = None
+    max_price_eur: Optional[float] = None
 
 class TravelDeal(BaseModel):
     id: str

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Travel Finder - Engine Console</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <style>
+        [x-cloak] { display: none !important; }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen p-8 font-sans">
+    <div class="max-w-4xl mx-auto" x-data="searchEngine()">
+        <header class="mb-8 border-b border-gray-700 pb-4">
+            <h1 class="text-3xl font-bold tracking-tight text-white">Travel Finder <span class="text-blue-500 text-sm align-top">PRO</span></h1>
+            <p class="text-gray-400 text-sm mt-1">Unified WAF-Bypassed Search Engine</p>
+        </header>
+
+        <div class="bg-gray-800 rounded-lg p-6 shadow-xl border border-gray-700">
+            <!-- Mode Selection -->
+            <div class="mb-6">
+                <label class="block text-sm font-medium text-gray-400 mb-2">Search Mode</label>
+                <div class="flex space-x-4">
+                    <template x-for="m in modes">
+                        <label class="inline-flex items-center cursor-pointer">
+                            <input type="radio" x-model="query.mode" :value="m.id" class="form-radio text-blue-500 focus:ring-blue-500 bg-gray-700 border-gray-600">
+                            <span class="ml-2 text-sm" x-text="m.label"></span>
+                        </label>
+                    </template>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Core Filters -->
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Origin (IATA)</label>
+                        <input type="text" x-model="query.origin" class="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white focus:outline-none focus:border-blue-500" placeholder="e.g. MXP">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Destination (IATA)</label>
+                        <input type="text" x-model="query.destination" class="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white focus:outline-none focus:border-blue-500" placeholder="e.g. JFK">
+                    </div>
+                    <div class="flex space-x-4">
+                        <div class="flex-1">
+                            <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Date</label>
+                            <input type="date" x-model="query.date" class="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white focus:outline-none focus:border-blue-500">
+                        </div>
+                        <div class="w-24">
+                            <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Adults</label>
+                            <input type="number" x-model="query.adults" min="1" class="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white focus:outline-none focus:border-blue-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Hotel Specific Filters -->
+                <div class="space-y-4 bg-gray-700/30 p-4 rounded-md border border-gray-700" x-show="query.mode === 'ACCOMMODATION_ONLY' || query.mode === 'COMBINED'" x-cloak>
+                    <h3 class="text-sm font-medium text-blue-400 mb-3">Accommodation Filters</h3>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Min Stars</label>
+                        <select x-model="query.min_stars" class="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white focus:outline-none focus:border-blue-500">
+                            <option value="">Any</option>
+                            <option value="3">3+ Stars</option>
+                            <option value="4">4+ Stars</option>
+                            <option value="5">5 Stars</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Max Price (EUR)</label>
+                        <input type="number" x-model="query.max_price_eur" placeholder="No limit" class="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white focus:outline-none focus:border-blue-500">
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-8 pt-6 border-t border-gray-700 flex justify-end">
+                <button @click="executeSearch" :disabled="loading" class="bg-blue-600 hover:bg-blue-500 text-white px-6 py-2 rounded font-medium transition disabled:opacity-50 flex items-center">
+                    <span x-show="!loading">Execute Search Engine</span>
+                    <span x-show="loading" x-cloak>Processing...</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Results Output -->
+        <div class="mt-8" x-show="results !== null" x-cloak>
+            <div class="flex justify-between items-end mb-4">
+                <h2 class="text-xl font-bold">Results <span class="text-sm text-gray-400 font-normal ml-2" x-text="cached ? '(Served from Redis Cache)' : '(Live Computed)'"></span></h2>
+            </div>
+            
+            <div class="bg-gray-800 rounded-lg shadow-xl border border-gray-700 overflow-hidden">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-gray-900 border-b border-gray-700 text-xs uppercase tracking-wider text-gray-400">
+                            <th class="p-4 font-semibold">Provider</th>
+                            <th class="p-4 font-semibold">Item</th>
+                            <th class="p-4 font-semibold">Price</th>
+                            <th class="p-4 font-semibold">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template x-for="deal in results" :key="deal.id">
+                            <tr class="border-b border-gray-700/50 hover:bg-gray-700/50 transition">
+                                <td class="p-4 text-sm" x-text="deal.provider"></td>
+                                <td class="p-4 text-sm font-medium text-blue-400" x-text="deal.flight_number || deal.accommodation_name"></td>
+                                <td class="p-4 text-sm font-bold" x-text="deal.price_eur + ' €'"></td>
+                                <td class="p-4 text-sm">
+                                    <a :href="deal.deep_link" target="_blank" class="text-blue-500 hover:text-blue-400 underline">Book</a>
+                                </td>
+                            </tr>
+                        </template>
+                        <tr x-show="results.length === 0">
+                            <td colspan="4" class="p-8 text-center text-gray-500">No deals found for this configuration.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function searchEngine() {
+            return {
+                loading: false,
+                results: null,
+                cached: false,
+                modes: [
+                    { id: 'FLIGHT_ONLY', label: 'Flights Only' },
+                    { id: 'ACCOMMODATION_ONLY', label: 'Hotels Only' },
+                    { id: 'COMBINED', label: 'Combined' }
+                ],
+                query: {
+                    mode: 'FLIGHT_ONLY',
+                    origin: 'MXP',
+                    destination: 'JFK',
+                    date: '2026-10-15',
+                    adults: 1,
+                    min_stars: '',
+                    max_price_eur: ''
+                },
+                async executeSearch() {
+                    this.loading = true;
+                    this.results = null;
+                    
+                    try {
+                        const payload = { ...this.query };
+                        // Clean empty optional fields
+                        if (!payload.min_stars) delete payload.min_stars;
+                        if (!payload.max_price_eur) delete payload.max_price_eur;
+                        else payload.max_price_eur = parseFloat(payload.max_price_eur);
+                        payload.adults = parseInt(payload.adults);
+
+                        const response = await fetch('/api/v1/search/', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+                        
+                        if (!response.ok) throw new Error('API Error');
+                        const data = await response.json();
+                        this.results = data.deals;
+                        this.cached = data.cached;
+                    } catch (e) {
+                        alert("Error executing search. Check console/logs.");
+                        console.error(e);
+                    } finally {
+                        this.loading = false;
+                    }
+                }
+            }
+        }
+    </script>
+</body>
+</html>

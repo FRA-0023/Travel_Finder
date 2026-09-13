@@ -1,4 +1,6 @@
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import RedirectResponse
 from typing import List
 import json
 import os
@@ -14,6 +16,13 @@ from app.adapters.flights import FlightAdapter
 from app.adapters.accommodations import AccommodationAdapter
 
 app = FastAPI(title="Travel Finder API - Production")
+
+app.mount("/ui", StaticFiles(directory="app/static", html=True), name="static")
+
+@app.get("/")
+def root_redirect():
+    return RedirectResponse(url="/ui/")
+
 
 redis_client = redis.Redis(host=os.getenv('REDIS_HOST', 'localhost'), port=6379, db=0)
 try:
