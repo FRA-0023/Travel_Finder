@@ -1,0 +1,6 @@
+fastapi==0.103.1
+uvicorn==0.23.2
+curl_cffi==0.5.9
+redis==5.0.0
+pydantic==2.3.0
+pydantic-settings==2.0.3

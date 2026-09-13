@@ -1,0 +1,11 @@
+{
+  "managed": [
+    "gnn-recommender-systems",
+    "testing-strategy",
+    "architecture-design",
+    "cloud-and-distributed-architecture",
+    "solid-principles",
+    "master-hexagonal-architecture",
+    "docker-compose-patterns"
+  ]
+}
