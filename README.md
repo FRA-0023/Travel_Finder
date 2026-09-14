@@ -15,7 +15,7 @@
 
 Online Travel Agencies (OTAs) and commercial metasearch portals intentionally distort travel procurement: they enforce rigid single-date queries, hide point-to-point price arbitrage across flexible calendar windows, inject opaque commission markups, and route direct flights through inefficient intermediate layovers to inflate margins.
 
-**Travel Finder** eliminates intermediary capture through algorithmic disintermediation. The platform computes atomic permutations across flexible departure windows (up to 15 days), queries RapidAPI Booking.com under strict quota preservation guards (530 req/month budget), maps metropolitan area hubs (e.g., expanding MIL into MXP, LIN, and BGY), and bypasses aggregate checkouts by generating direct carrier deep-links (Ryanair, EasyJet, Wizz Air, Emirates) at 0% markup.
+**Travel Finder** eliminates intermediary capture through algorithmic disintermediation. The platform computes atomic permutations across flexible departure windows (up to 15 days), queries RapidAPI Booking.com under strict quota preservation guards (530 req/month budget), maps metropolitan area hubs (e.g., expanding MIL into MXP, LIN, and BGY), executes geo-arbitrage point-of-sale selection (simulating foreign markets via localized POS parameters to capture regional discounts), and bypasses aggregate checkouts by generating direct carrier deep-links (Ryanair, EasyJet, Wizz Air, Emirates) at 0% markup.
 
 All search states and multi-date matrices are persisted in an append-only Redis store with deterministic signature deduplication, served via a sub-millisecond Alpine.js/Tailwind CSS responsive dashboard.
 
@@ -76,8 +76,9 @@ All search states and multi-date matrices are persisted in an append-only Redis 
 | **Multi-Date Matrix Engine** | Computes up to 15 atomic permutations across flexible departure & night spans | ✅ Verified (Full Multi-Option List) |
 | **Metropolitan Hub Routing** | Automatic expansion of metro codes (e.g., MIL -> MXP, LIN, BGY) | ✅ Verified |
 | **Strict Direct Flight Filter** | Eliminates layovers and indirect stopover noise | ✅ Verified |
+| **Geo-Arbitrage & Point of Sale** | VPN simulation across US, GB, PL, ES, DE, TR & auto-detect destination to bypass price discrimination | ✅ Verified (Tailored Deep Links) |
 | **Redis History & Deduplication** | Canonical semantic signature prevents redundant storage on navigation | ✅ Verified |
-| **Automated CI Pipeline** | GitHub Actions workflow executing full integration test suite on Python 3.11/3.12 | ✅ 8/8 Tests Passing (100%) |
+| **Automated CI Pipeline** | GitHub Actions workflow executing full integration test suite on Python 3.11/3.12 | ✅ 14/14 Tests Passing (100%) |
 
 ---
 

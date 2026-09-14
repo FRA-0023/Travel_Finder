@@ -96,10 +96,11 @@ async def search(query: SearchQuery, save_history: bool = True, force_live: bool
         bt_flag = (atomic_q.bed_type or "any").lower()
         fac_flag = "-".join(sorted([f.lower().strip() for f in atomic_q.facilities])) if atomic_q.facilities else "none"
         hc_flag = (atomic_q.hotel_city or "").upper()
+        vpn_flag = (getattr(atomic_q, "vpn_country", "IT") or "IT").upper()
         
         cache_key = (
             f"search:v7:{atomic_q.mode}:{tt_flag}:{atomic_q.origin or 'ANY'}:{atomic_q.destination or 'ANY'}:{hc_flag}:"
-            f"{atomic_q.date_from}:N{atomic_q.nights}:A{atomic_q.adults}:R{atomic_q.rooms}:"
+            f"VPN{vpn_flag}:{atomic_q.date_from}:N{atomic_q.nights}:A{atomic_q.adults}:R{atomic_q.rooms}:"
             f"D{d_flag}:M{m_flag}:S{s_flag}:DK{dk_flag}:BF{bf_flag}:BT{bt_flag}:F{fac_flag}"
         )
 

@@ -249,10 +249,13 @@
                     <div @click="applyHistoryItem(item)" 
                          class="p-3 rounded-xl bg-zinc-950/60 hover:bg-zinc-900 border border-zinc-800/80 hover:border-blue-500/50 cursor-pointer transition-all group shadow-sm">
                         <div class="flex justify-between items-start gap-1">
-                            <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded uppercase font-mono tracking-wider"
-                                  :class="item.query.mode === 'COMBINED' ? 'bg-blue-950/80 text-blue-300 border border-blue-800/50' : (item.query.mode === 'FLIGHT_ONLY' ? 'bg-indigo-950/80 text-indigo-300 border border-indigo-800/50' : 'bg-emerald-950/80 text-emerald-300 border border-emerald-800/50')"
-                                  x-text="item.query.mode === 'COMBINED' ? 'SMART' : (item.query.mode === 'FLIGHT_ONLY' ? 'VOLI' : 'HOTEL')">
-                            </span>
+                            <div class="flex items-center gap-1">
+                                <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded uppercase font-mono tracking-wider"
+                                      :class="item.query.mode === 'COMBINED' ? 'bg-blue-950/80 text-blue-300 border border-blue-800/50' : (item.query.mode === 'FLIGHT_ONLY' ? 'bg-indigo-950/80 text-indigo-300 border border-indigo-800/50' : 'bg-emerald-950/80 text-emerald-300 border border-emerald-800/50')"
+                                      x-text="item.query.mode === 'COMBINED' ? 'SMART' : (item.query.mode === 'FLIGHT_ONLY' ? 'VOLI' : 'HOTEL')">
+                                </span>
+                                <span x-show="item.query.vpn_country && item.query.vpn_country !== 'IT'" class="text-[9px] font-extrabold px-1 py-0.2 rounded uppercase font-mono bg-indigo-950/80 text-indigo-300 border border-indigo-800/50" x-text="'VPN ' + item.query.vpn_country"></span>
+                            </div>
                             <span class="text-[10px] text-zinc-500 font-mono-num" x-text="formatTimestamp(item.timestamp)"></span>
                         </div>
                         <div class="text-xs font-bold text-zinc-200 mt-1.5 group-hover:text-blue-300 transition-colors flex items-center gap-1">
@@ -354,6 +357,28 @@
                             <span class="w-1 h-1 rounded-full bg-blue-400"></span>
                             <span x-text="t('roundTripHint')">Ritorno calcolato: Data Partenza + Notti di soggiorno</span>
                         </p>
+                    </div>
+
+                    <!-- Geo-Arbitrage & Point of Sale / VPN -->
+                    <div x-show="query.mode !== 'ACCOMMODATION_ONLY'" x-collapse class="pt-1">
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-xs font-semibold text-zinc-300 flex items-center gap-1.5">
+                                <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                <span x-text="t('vpnLabel')">Mercato / VPN di Acquisto</span>
+                            </label>
+                            <span class="text-[9px] text-indigo-400 font-mono tracking-wider">GEO-ARBITRAGE</span>
+                        </div>
+                        <select x-model="query.vpn_country" class="w-full input-dark rounded-xl px-3 py-2 text-xs text-zinc-200 cursor-pointer">
+                            <option value="IT">🇮🇹 Italia (Nessuna VPN - Mercato Standard)</option>
+                            <option value="DEST">🎯 Paese di Destinazione (Auto-Detect con VPN locale)</option>
+                            <option value="US">🇺🇸 Stati Uniti (VPN USA - Mercato USD)</option>
+                            <option value="GB">🇬🇧 Regno Unito (VPN UK - Mercato GBP)</option>
+                            <option value="PL">🇵🇱 Polonia (VPN Polonia - Arbitraggio Est Europa)</option>
+                            <option value="ES">🇪🇸 Spagna (VPN Spagna - Mercato Iberico)</option>
+                            <option value="DE">🇩🇪 Germania (VPN Germania)</option>
+                            <option value="TR">🇹🇷 Turchia (VPN Turchia - Hub Medio Oriente)</option>
+                        </select>
+                        <p class="text-[10px] text-zinc-500 mt-1" x-text="t('vpnHint')">Simula l'acquisto dal Point of Sale estero per estrarre tariffe residenti o sconti valuta</p>
                     </div>
                 </div>
 
@@ -706,6 +731,10 @@
                                         <div class="text-sm font-bold text-zinc-100" x-text="deal.sub_provider || (deal.deal_type === 'flight' ? 'Flight Vector' : (deal.deal_type === 'package' ? 'Smart Package' : 'Accommodation'))"></div>
                                         <span x-show="deal.is_best && deal.deal_type === 'package'" class="ml-2.5 text-[9px] font-extrabold uppercase tracking-widest bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded-full border border-amber-500/40 shadow-sm animate-pulse" x-text="t('bestPkgBadge')">Absolute Best Package</span>
                                         <span x-show="deal.is_best && deal.deal_type !== 'package'" class="ml-2.5 text-[9px] font-extrabold uppercase tracking-widest bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded-full border border-amber-500/40" x-text="t('bestBadge')">Absolute Best</span>
+                                        <span x-show="deal.required_vpn_country && deal.required_vpn_country !== 'IT'" class="ml-2 text-[9px] font-extrabold uppercase bg-indigo-950/80 text-indigo-300 px-1.5 py-0.5 rounded border border-indigo-700/50 flex items-center gap-1">
+                                            <svg class="w-2.5 h-2.5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                                            <span x-text="'VPN ' + deal.required_vpn_country"></span>
+                                        </span>
                                     </div>
                                     <div class="text-xs text-zinc-500 mt-1 flex items-center gap-1.5">
                                         <span x-text="deal.provider"></span>
@@ -754,6 +783,9 @@
                                                 <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
                                                 <span x-text="t('hotelBtn')">HOTEL (BOOKING)</span>
                                             </a>
+                                            <div x-show="deal.required_vpn_country && deal.required_vpn_country !== 'IT'" class="text-[10px] text-indigo-400 font-medium mt-0.5 flex items-center justify-center gap-1">
+                                                <span x-text="t('activateVpn') + ' ' + deal.required_vpn_country"></span>
+                                            </div>
                                         </div>
                                     </template>
                                     <template x-if="deal.deal_type !== 'package'">
@@ -767,6 +799,9 @@
                                                     <span x-text="t('voloRitorno') || 'RITORNO (0% OTA)'">RITORNO (0% OTA)</span>
                                                 </a>
                                             </template>
+                                            <div x-show="deal.required_vpn_country && deal.required_vpn_country !== 'IT'" class="text-[10px] text-indigo-400 font-medium mt-0.5 flex items-center justify-center gap-1">
+                                                <span x-text="t('activateVpn') + ' ' + deal.required_vpn_country"></span>
+                                            </div>
                                         </div>
                                     </template>
                                 </td>
@@ -786,9 +821,13 @@
                             <!-- Header card: Title & Price -->
                             <div class="flex justify-between items-start gap-2 mb-2">
                                 <div>
-                                    <div class="flex items-center gap-1.5">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
                                         <h3 class="text-sm font-bold text-white" x-text="deal.sub_provider || deal.provider"></h3>
                                         <span x-show="deal.is_best" class="text-[9px] font-extrabold uppercase bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded border border-amber-500/30">BEST</span>
+                                        <span x-show="deal.required_vpn_country && deal.required_vpn_country !== 'IT'" class="text-[9px] font-extrabold uppercase bg-indigo-950/80 text-indigo-300 px-1.5 py-0.5 rounded border border-indigo-700/50 flex items-center gap-1">
+                                            <svg class="w-2.5 h-2.5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                                            <span x-text="'VPN ' + deal.required_vpn_country"></span>
+                                        </span>
                                     </div>
                                     <p class="text-xs text-blue-400 font-semibold mt-0.5" x-text="deal.flight_number || deal.accommodation_name"></p>
                                 </div>
@@ -823,6 +862,9 @@
                                                 <span x-text="t('voloRitorno') || 'RITORNO (0% OTA)'">RITORNO (0% OTA)</span>
                                             </a>
                                         </template>
+                                        <div x-show="deal.required_vpn_country && deal.required_vpn_country !== 'IT'" class="text-[10px] text-indigo-400 font-medium mt-1 text-center">
+                                            <span x-text="t('activateVpn') + ' ' + deal.required_vpn_country"></span>
+                                        </div>
                                     </div>
                                 </template>
                                 <template x-if="deal.deal_type !== 'package'">
@@ -839,6 +881,9 @@
                                                 RITORNO (0% OTA)
                                             </a>
                                         </template>
+                                        <div x-show="deal.required_vpn_country && deal.required_vpn_country !== 'IT'" class="text-[10px] text-indigo-400 font-medium mt-1 text-center">
+                                            <span x-text="t('activateVpn') + ' ' + deal.required_vpn_country"></span>
+                                        </div>
                                     </div>
                                 </template>
                             </div>
@@ -886,6 +931,7 @@
                     adults: 1,
                     rooms: 1,
                     direct_flights_only: true,
+                    vpn_country: 'IT',
                     min_stars: '',
                     max_price_eur: '',
                     max_distance_km: '',
@@ -945,6 +991,10 @@
                             exportCsvTitle: 'Scarica i risultati attuali in formato CSV',
                             voloAndata: 'ANDATA (0% OTA)',
                             voloRitorno: 'RITORNO (0% OTA)',
+                            vpnLabel: 'Mercato / VPN di Acquisto',
+                            vpnHint: "Simula l'acquisto dal Point of Sale estero per estrarre tariffe residenti o sconti valuta",
+                            vpnBadge: 'VPN Richiesta:',
+                            activateVpn: 'Attiva VPN',
                             systemActive: 'System Active • Redis AOF 24H',
                             reset: 'Reset',
                             history: 'Cronologia',
@@ -1054,6 +1104,10 @@
                             exportCsvTitle: 'Download current results as CSV',
                             voloAndata: 'OUTBOUND (0% OTA)',
                             voloRitorno: 'RETURN (0% OTA)',
+                            vpnLabel: 'Purchase Market / VPN',
+                            vpnHint: 'Simulate purchase from foreign Point of Sale to extract resident tariffs or FX discounts',
+                            vpnBadge: 'VPN Required:',
+                            activateVpn: 'Enable VPN',
                             systemActive: 'System Active • Redis AOF 24H',
                             reset: 'Reset',
                             history: 'History',
@@ -1383,11 +1437,12 @@
                 exportCSV() {
                     const list = this.filteredResults;
                     if (!list || list.length === 0) return;
-                    const headers = ["ID", "Tipo", "Provider", "Dettagli", "Data_Contesto", "Prezzo_EUR", "Link_Acquisto", "Ritorno_Dettagli", "Ritorno_Link"];
+                    const headers = ["ID", "Tipo", "Provider", "VPN_Mercato", "Dettagli", "Data_Contesto", "Prezzo_EUR", "Link_Acquisto", "Ritorno_Dettagli", "Ritorno_Link"];
                     const rows = list.map(d => [
                         `"${d.id || ''}"`,
                         `"${d.deal_type || ''}"`,
                         `"${d.sub_provider || d.provider || ''}"`,
+                        `"${d.required_vpn_country || 'IT'}"`,
                         `"${(d.flight_number || d.accommodation_name || '').replace(/"/g, '""')}"`,
                         `"${(d.matrix_context || '').replace(/"/g, '""')}"`,
                         d.price_eur,
@@ -1409,6 +1464,7 @@
                 resetQuery() {
                     this.query = {
                         mode: 'COMBINED',
+                        trip_type: 'ONEWAY',
                         origin: '',
                         destination: '',
                         hotel_city: '',
@@ -1418,6 +1474,7 @@
                         adults: 1,
                         rooms: 1,
                         direct_flights_only: true,
+                        vpn_country: 'IT',
                         min_stars: '',
                         max_price_eur: '',
                         max_distance_km: '',

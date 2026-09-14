@@ -386,3 +386,65 @@ def test_location_service_redis_caching():
         assert dest_id == "-1456928"
         assert dest_type == "city"
     run_async(_test())
+
+
+def test_geo_arbitrage_vpn_selection():
+    from app.adapters.flights import build_direct_airline_link, POS_CONFIG, AIRPORT_TO_COUNTRY
+    from app.models import SearchQuery
+    from unittest.mock import patch
+
+    # 1. Verify SearchQuery vpn_country default and custom values
+    q_default = SearchQuery(mode="FLIGHT_ONLY", origin="BGY", destination="STN", date_from="2026-11-10")
+    assert q_default.vpn_country == "IT"
+
+    q_us = SearchQuery(mode="FLIGHT_ONLY", origin="BGY", destination="JFK", date_from="2026-11-10", vpn_country="US")
+    assert q_us.vpn_country == "US"
+
+    # 2. Verify Google Flights POS localized parameters
+    link_it = build_direct_airline_link("Delta", "MXP", "JFK", "2026-11-10", 1, is_direct=True, vpn_country="IT")
+    assert "gl=it" in link_it
+    assert "hl=it" in link_it
+
+    link_us = build_direct_airline_link("Delta", "MXP", "JFK", "2026-11-10", 1, is_direct=True, vpn_country="US")
+    assert "gl=us" in link_us
+    assert "hl=en" in link_us
+
+    # 3. Verify Direct Carrier localization
+    ryanair_pl = build_direct_airline_link("Ryanair", "WAW", "BGY", "2026-11-10", 1, is_direct=True, vpn_country="PL")
+    assert "/pl/pl/" in ryanair_pl or "gl=pl" in ryanair_pl
+
+    easyjet_gb = build_direct_airline_link("EasyJet", "LGW", "MXP", "2026-11-10", 1, is_direct=True, vpn_country="GB")
+    assert "/en/" in easyjet_gb or "gl=gb" in easyjet_gb
+
+    # 4. Verify API search sets required_vpn_country on deals (mocking rapidapi_key to avoid quota consumption)
+    async def _test_api():
+        with patch("app.adapters.flights.settings.rapidapi_key", ""):
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+                payload = {
+                    "mode": "FLIGHT_ONLY",
+                    "origin": "BGY",
+                    "destination": "JFK",
+                    "date_from": "2026-11-10",
+                    "vpn_country": "US"
+                }
+                res = await client.post("/api/v1/search/?save_history=false&force_live=true", json=payload)
+                assert res.status_code == 200
+                deals = res.json().get("deals", [])
+                assert len(deals) > 0
+                assert deals[0]["required_vpn_country"] == "US"
+                assert "gb/en" in deals[0]["deep_link"] or "gl=us" in deals[0]["deep_link"]
+
+                # Auto-detect DEST point of sale (JFK -> US)
+                payload_dest = {
+                    "mode": "FLIGHT_ONLY",
+                    "origin": "MXP",
+                    "destination": "JFK",
+                    "date_from": "2026-11-10",
+                    "vpn_country": "DEST"
+                }
+                res_dest = await client.post("/api/v1/search/?save_history=false&force_live=true", json=payload_dest)
+                assert res_dest.status_code == 200
+                deals_dest = res_dest.json().get("deals", [])
+                assert len(deals_dest) > 0
+                assert deals_dest[0]["required_vpn_country"] == "US"
+    run_async(_test_api())

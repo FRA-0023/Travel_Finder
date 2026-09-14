@@ -22,9 +22,59 @@ def sanitize_iata(code: str, airline_key: str) -> tuple[str, bool]:
             return mapped, False
     return clean, is_metro
 
-def build_direct_airline_link(airline: str, origin: str, destination: str, date: str, adults: int, flight_number: str = "", is_direct: bool = True) -> str:
+AIRPORT_TO_COUNTRY = {
+    # USA
+    "JFK": "US", "EWR": "US", "LGA": "US", "NYC": "US", "MIA": "US", "LAX": "US", "SFO": "US", "ORD": "US", "BOS": "US", "WAS": "US",
+    # UK
+    "LHR": "GB", "LGW": "GB", "STN": "GB", "LTN": "GB", "LON": "GB", "MAN": "GB", "EDI": "GB",
+    # Spagna
+    "BCN": "ES", "MAD": "ES", "VLC": "ES", "AGP": "ES", "IBZ": "ES", "PMI": "ES", "SVQ": "ES",
+    # Francia
+    "CDG": "FR", "ORY": "FR", "BVA": "FR", "PAR": "FR", "NCE": "FR", "LYS": "FR", "MRS": "FR",
+    # Germania
+    "BER": "DE", "FRA": "DE", "MUC": "DE", "HAM": "DE", "DUS": "DE", "CGN": "DE",
+    # Olanda / Belgio
+    "AMS": "NL", "EIN": "NL", "BRU": "BE", "CRL": "BE",
+    # Portogallo
+    "LIS": "PT", "OPO": "PT", "FAO": "PT",
+    # Irlanda / Austria / Svizzera
+    "DUB": "IE", "VIE": "AT", "ZRH": "CH", "GVA": "CH",
+    # Polonia
+    "WAW": "PL", "KRK": "PL", "WRO": "PL", "GDN": "PL",
+    # Grecia / Turchia
+    "ATH": "GR", "SKG": "GR", "IST": "TR", "SAW": "TR", "AYT": "TR",
+    # Emirati / Giappone
+    "DXB": "AE", "AUH": "AE", "HND": "JP", "NRT": "JP", "KIX": "JP", "TYO": "JP",
+    # Italia
+    "BGY": "IT", "MXP": "IT", "LIN": "IT", "MIL": "IT", "FCO": "IT", "CIA": "IT", "ROM": "IT",
+    "NAP": "IT", "VCE": "IT", "BLQ": "IT", "CTA": "IT", "PMO": "IT", "BRI": "IT", "TRN": "IT"
+}
+
+POS_CONFIG = {
+    "IT": {"locale": "it", "gl": "it", "hl": "it", "name": "Italia", "flag": "🇮🇹", "market_ryanair": "it/it", "market_easyjet": "it", "market_wizz": "it-it"},
+    "US": {"locale": "en-us", "gl": "us", "hl": "en", "name": "Stati Uniti", "flag": "🇺🇸", "market_ryanair": "gb/en", "market_easyjet": "en", "market_wizz": "en-gb"},
+    "GB": {"locale": "en-gb", "gl": "uk", "hl": "en-GB", "name": "Regno Unito", "flag": "🇬🇧", "market_ryanair": "gb/en", "market_easyjet": "en", "market_wizz": "en-gb"},
+    "ES": {"locale": "es", "gl": "es", "hl": "es", "name": "Spagna", "flag": "🇪🇸", "market_ryanair": "es/es", "market_easyjet": "es", "market_wizz": "es-es"},
+    "PL": {"locale": "pl", "gl": "pl", "hl": "pl", "name": "Polonia", "flag": "🇵🇱", "market_ryanair": "pl/pl", "market_easyjet": "en", "market_wizz": "pl-pl"},
+    "DE": {"locale": "de", "gl": "de", "hl": "de", "name": "Germania", "flag": "🇩🇪", "market_ryanair": "de/de", "market_easyjet": "de", "market_wizz": "de-de"},
+    "FR": {"locale": "fr", "gl": "fr", "hl": "fr", "name": "Francia", "flag": "🇫🇷", "market_ryanair": "fr/fr", "market_easyjet": "fr", "market_wizz": "fr-fr"},
+    "TR": {"locale": "tr", "gl": "tr", "hl": "tr", "name": "Turchia", "flag": "🇹🇷", "market_ryanair": "gb/en", "market_easyjet": "en", "market_wizz": "tr-tr"},
+    "PT": {"locale": "pt-pt", "gl": "pt", "hl": "pt", "name": "Portogallo", "flag": "🇵🇹", "market_ryanair": "pt/pt", "market_easyjet": "pt", "market_wizz": "en-gb"}
+}
+
+def build_direct_airline_link(
+    airline: str,
+    origin: str,
+    destination: str,
+    date: str,
+    adults: int,
+    flight_number: str = "",
+    is_direct: bool = True,
+    vpn_country: str = "IT"
+) -> str:
     air_low = str(airline or "").lower()
     fn_low = str(flight_number or "").lower()
+    pos = POS_CONFIG.get(vpn_country.upper(), POS_CONFIG["IT"])
     
     # Rilevamento Gruppo Ryanair (inclusi Malta Air e Buzz con codici FR, AL, RR)
     is_ryanair = "ryanair" in air_low or "malta air" in air_low or "buzz" in air_low or fn_low.startswith("fr") or fn_low.startswith("al")
@@ -54,9 +104,10 @@ def build_direct_airline_link(airline: str, origin: str, destination: str, date:
         d_clean, d_metro = sanitize_iata(destination, "ryanair")
         if o_metro or d_metro:
             qualifier = "nonstop" if is_direct else "oneway"
-            return f"https://www.google.com/travel/flights?q=Flights%20from%20{o_clean}%20to%20{d_clean}%20on%20{date}%20{qualifier}"
+            return f"https://www.google.com/travel/flights?q=Flights%20from%20{o_clean}%20to%20{d_clean}%20on%20{date}%20{qualifier}&gl={pos['gl']}&hl={pos['hl']}"
+        m_ry = pos.get("market_ryanair", "it/it")
         return (
-            f"https://www.ryanair.com/it/it/trip/flights/select?"
+            f"https://www.ryanair.com/{m_ry}/trip/flights/select?"
             f"originIata={o_clean}&destinationIata={d_clean}&dateOut={date}&adults={adults}"
             f"&isConnectedFlight=false&isReturn=false&discount=0"
             f"&tpStartDate={date}&tpAdults={adults}&tpOriginIata={o_clean}&tpDestinationIata={d_clean}"
@@ -67,19 +118,21 @@ def build_direct_airline_link(airline: str, origin: str, destination: str, date:
         d_clean, d_metro = sanitize_iata(destination, "easyjet")
         if o_metro or d_metro:
             qualifier = "nonstop" if is_direct else "oneway"
-            return f"https://www.google.com/travel/flights?q=Flights%20from%20{o_clean}%20to%20{d_clean}%20on%20{date}%20{qualifier}"
-        return f"https://www.easyjet.com/it/buy/flights?origin={o_clean}&destination={d_clean}&outboundDate={date}&adults={adults}"
+            return f"https://www.google.com/travel/flights?q=Flights%20from%20{o_clean}%20to%20{d_clean}%20on%20{date}%20{qualifier}&gl={pos['gl']}&hl={pos['hl']}"
+        m_ej = pos.get("market_easyjet", "it")
+        return f"https://www.easyjet.com/{m_ej}/buy/flights?origin={o_clean}&destination={d_clean}&outboundDate={date}&adults={adults}"
     elif is_wizz:
         o_clean, o_metro = sanitize_iata(origin, "wizz")
         d_clean, d_metro = sanitize_iata(destination, "wizz")
         if o_metro or d_metro:
             qualifier = "nonstop" if is_direct else "oneway"
-            return f"https://www.google.com/travel/flights?q=Flights%20from%20{o_clean}%20to%20{d_clean}%20on%20{date}%20{qualifier}"
-        return f"https://wizzair.com/it-it/booking/select-flight/{o_clean}/{d_clean}/{date}/null/{adults}/0/0/null"
+            return f"https://www.google.com/travel/flights?q=Flights%20from%20{o_clean}%20to%20{d_clean}%20on%20{date}%20{qualifier}&gl={pos['gl']}&hl={pos['hl']}"
+        m_wz = pos.get("market_wizz", "it-it")
+        return f"https://wizzair.com/{m_wz}/booking/select-flight/{o_clean}/{d_clean}/{date}/null/{adults}/0/0/null"
     elif is_emirates:
         o_clean = origin.replace(".AIRPORT", "").replace(".CITY", "").strip().upper()
         d_clean = destination.replace(".AIRPORT", "").replace(".CITY", "").strip().upper()
-        return f"https://www.emirates.com/it/italian/book/?from={o_clean}&to={d_clean}&departureDate={date}"
+        return f"https://www.emirates.com/{pos['gl']}/english/book/?from={o_clean}&to={d_clean}&departureDate={date}"
     elif is_aa:
         o_clean = origin.replace(".AIRPORT", "").replace(".CITY", "").strip().upper()
         d_clean = destination.replace(".AIRPORT", "").replace(".CITY", "").strip().upper()
@@ -87,22 +140,22 @@ def build_direct_airline_link(airline: str, origin: str, destination: str, date:
     elif is_finnair:
         o_clean = origin.replace(".AIRPORT", "").replace(".CITY", "").strip().upper()
         d_clean = destination.replace(".AIRPORT", "").replace(".CITY", "").strip().upper()
-        return f"https://www.finnair.com/it-it/prenota-un-volo?origin={o_clean}&destination={d_clean}&departureDate={date}"
+        return f"https://www.finnair.com/{pos['gl']}-{pos['hl']}/prenota-un-volo?origin={o_clean}&destination={d_clean}&departureDate={date}"
     elif is_ita:
         return "https://www.ita-airways.com/it_it"
     elif is_tap:
-        return "https://www.flytap.com/it-it"
+        return f"https://www.flytap.com/{pos['gl']}-{pos['hl']}"
     elif is_ba:
-        return "https://www.britishairways.com/travel/home/public/it_it"
+        return f"https://www.britishairways.com/travel/home/public/{pos['hl']}_{pos['gl']}"
     elif is_iberia:
-        return "https://www.iberia.com/it/"
+        return f"https://www.iberia.com/{pos['gl']}/"
     elif is_ju:
-        return "https://www.airserbia.com/it"
+        return "https://www.airserbia.com/"
     else:
         o_clean = origin.replace(".AIRPORT", "").replace(".CITY", "").strip().upper()
         d_clean = destination.replace(".AIRPORT", "").replace(".CITY", "").strip().upper()
         qualifier = "nonstop" if is_direct else "oneway"
-        return f"https://www.google.com/travel/flights?q=Flights%20from%20{o_clean}%20to%20{d_clean}%20on%20{date}%20{qualifier}"
+        return f"https://www.google.com/travel/flights?q=Flights%20from%20{o_clean}%20to%20{d_clean}%20on%20{date}%20{qualifier}&gl={pos['gl']}&hl={pos['hl']}"
 
 COMMON_CITY_TO_IATA = {
     "MILANO": "MIL", "MILAN": "MIL",
@@ -154,20 +207,25 @@ class FlightAdapter:
         query: SearchQuery,
         redis_client=None
     ) -> list[TravelDeal]:
+        raw_vpn = getattr(query, "vpn_country", "IT") or "IT"
+        dest_clean = destination.replace(".AIRPORT", "").replace(".CITY", "").strip().upper()
+        active_vpn = AIRPORT_TO_COUNTRY.get(dest_clean, "IT") if raw_vpn.upper() == "DEST" else (raw_vpn.upper() if raw_vpn.upper() in POS_CONFIG else "IT")
+
         if not settings.rapidapi_key:
             await asyncio.sleep(0.1)
             o_clean = origin.replace(".AIRPORT", "").replace(".CITY", "")
             d_clean = destination.replace(".AIRPORT", "").replace(".CITY", "")
             return [TravelDeal(
-                id=f"MOCK_{date_from}_{o_clean}_{d_clean}_1",
+                id=f"MOCK_{date_from}_{o_clean}_{d_clean}_{active_vpn}_1",
                 provider="Direct Carrier (0% Markup)",
                 sub_provider="Ryanair",
                 deal_type="flight",
                 matrix_context=f"{date_from} | {o_clean} -> {d_clean}",
                 price_eur=45.50,
+                required_vpn_country=active_vpn,
                 flight_number="Ryanair FR1234",
                 departure_time="09:15",
-                deep_link=build_direct_airline_link("Ryanair", o_clean, d_clean, date_from, query.adults, is_direct=True)
+                deep_link=build_direct_airline_link("Ryanair", o_clean, d_clean, date_from, query.adults, is_direct=True, vpn_country=active_vpn)
             )]
 
         headers = {
@@ -188,11 +246,14 @@ class FlightAdapter:
                 is_direct_requested = getattr(query, "direct_flights_only", True)
                 order_by_val = "BEST" if is_direct_requested else "CHEAPEST"
 
+                pos_info = POS_CONFIG.get(active_vpn, POS_CONFIG["IT"])
+                api_locale = pos_info["locale"]
+
                 search_params = {
                     "depart_date": date_from,
                     "from_code": from_code,
                     "to_code": to_code,
-                    "locale": "en-gb",
+                    "locale": api_locale,
                     "page_number": "0",
                     "currency": "EUR",
                     "adults": str(query.adults),
@@ -242,17 +303,27 @@ class FlightAdapter:
                             stop_label = f" via {', '.join(stop_airports)}" if stop_airports else ""
                             stops_str = f" ({len(legs)-1} scalo{stop_label})"
                         
-                        direct_link = build_direct_airline_link(airline, actual_dep, actual_arr, date_from, query.adults, flight_num, is_direct=is_direct)
+                        direct_link = build_direct_airline_link(
+                            airline,
+                            actual_dep,
+                            actual_arr,
+                            date_from,
+                            query.adults,
+                            flight_num,
+                            is_direct=is_direct,
+                            vpn_country=active_vpn
+                        )
                         ctx = f"{date_from} | {actual_dep} -> {actual_arr}"
                         
                         deals.append(TravelDeal(
-                            id=offer.get("token", f"{date_from}_{actual_dep}_{actual_arr}_{flight_num}"),
+                            id=offer.get("token", f"{date_from}_{actual_dep}_{actual_arr}_{flight_num}_{active_vpn}"),
                             provider="Direct Carrier (0% Markup)",
                             sub_provider=airline,
                             deal_type="flight",
                             trip_type="oneway",
                             matrix_context=ctx,
                             price_eur=float(price),
+                            required_vpn_country=active_vpn,
                             flight_number=f"{airline} {flight_num}{stops_str}",
                             departure_time=depart_time,
                             deep_link=direct_link

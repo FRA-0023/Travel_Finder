@@ -22,6 +22,7 @@ class SearchQuery(BaseModel):
     order_by: Optional[str] = "popularity"
     rooms: Optional[int] = 1
     direct_flights_only: bool = True
+    vpn_country: Optional[str] = "IT"  # IT, DEST, US, GB, ES, PL, DE, TR
 
     @model_validator(mode="after")
     def validate_dates(self):
