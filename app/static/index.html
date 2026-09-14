@@ -797,14 +797,28 @@
 
             <!-- Client-Side Quick Filters (Time Window, Airport, and CSV Export) -->
             <div class="px-4 sm:px-5 py-2.5 border-b border-zinc-800/40 bg-zinc-950/20 flex flex-wrap items-center gap-4 text-xs">
-                <!-- Time Window Filter -->
-                <div class="flex items-center gap-1.5">
-                    <span class="text-zinc-500 font-semibold" x-text="t('depTimeLabel') + ':'">Orario:</span>
-                    <div class="flex items-center gap-1 bg-zinc-900 p-0.5 rounded-lg border border-zinc-800">
-                        <button type="button" @click="filterTimeSlot = 'ALL'" :class="filterTimeSlot === 'ALL' ? 'bg-zinc-700 text-white font-bold' : 'text-zinc-400 hover:text-zinc-200'" class="px-2 py-0.5 rounded transition-all text-[11px]" x-text="t('timeAll')">Tutti</button>
-                        <button type="button" @click="filterTimeSlot = 'MORNING'" :class="filterTimeSlot === 'MORNING' ? 'bg-blue-600 text-white font-bold' : 'text-zinc-400 hover:text-zinc-200'" class="px-2 py-0.5 rounded transition-all text-[11px]" x-text="t('timeMorning')">Mattina (06-12)</button>
-                        <button type="button" @click="filterTimeSlot = 'AFTERNOON'" :class="filterTimeSlot === 'AFTERNOON' ? 'bg-blue-600 text-white font-bold' : 'text-zinc-400 hover:text-zinc-200'" class="px-2 py-0.5 rounded transition-all text-[11px]" x-text="t('timeAfternoon')">Pomeriggio (12-18)</button>
-                        <button type="button" @click="filterTimeSlot = 'EVENING'" :class="filterTimeSlot === 'EVENING' ? 'bg-blue-600 text-white font-bold' : 'text-zinc-400 hover:text-zinc-200'" class="px-2 py-0.5 rounded transition-all text-[11px]" x-text="t('timeEvening')">Sera (18-24)</button>
+                <!-- Time Window Filters (Outbound & Return) -->
+                <div class="flex flex-wrap items-center gap-3">
+                    <!-- Outbound Time Filter -->
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-zinc-500 font-semibold" x-text="hasReturnFlights ? (t('depTimeAndata') + ':') : (t('depTimeLabel') + ':')">Orario:</span>
+                        <div class="flex items-center gap-1 bg-zinc-900 p-0.5 rounded-lg border border-zinc-800">
+                            <button type="button" @click="filterTimeSlotOutbound = 'ALL'" :class="filterTimeSlotOutbound === 'ALL' ? 'bg-zinc-700 text-white font-bold' : 'text-zinc-400 hover:text-zinc-200'" class="px-2 py-0.5 rounded transition-all text-[11px]" x-text="t('timeAll')">Tutti</button>
+                            <button type="button" @click="filterTimeSlotOutbound = 'MORNING'" :class="filterTimeSlotOutbound === 'MORNING' ? 'bg-blue-600 text-white font-bold' : 'text-zinc-400 hover:text-zinc-200'" class="px-2 py-0.5 rounded transition-all text-[11px]" x-text="t('timeMorning')">Mattina (06-12)</button>
+                            <button type="button" @click="filterTimeSlotOutbound = 'AFTERNOON'" :class="filterTimeSlotOutbound === 'AFTERNOON' ? 'bg-blue-600 text-white font-bold' : 'text-zinc-400 hover:text-zinc-200'" class="px-2 py-0.5 rounded transition-all text-[11px]" x-text="t('timeAfternoon')">Pomeriggio (12-18)</button>
+                            <button type="button" @click="filterTimeSlotOutbound = 'EVENING'" :class="filterTimeSlotOutbound === 'EVENING' ? 'bg-blue-600 text-white font-bold' : 'text-zinc-400 hover:text-zinc-200'" class="px-2 py-0.5 rounded transition-all text-[11px]" x-text="t('timeEvening')">Sera (18-24)</button>
+                        </div>
+                    </div>
+
+                    <!-- Return Time Filter (displayed when return flights are present) -->
+                    <div x-show="hasReturnFlights" class="flex items-center gap-1.5">
+                        <span class="text-zinc-500 font-semibold" x-text="t('depTimeRitorno') + ':'">Orario Ritorno:</span>
+                        <div class="flex items-center gap-1 bg-zinc-900 p-0.5 rounded-lg border border-zinc-800">
+                            <button type="button" @click="filterTimeSlotReturn = 'ALL'" :class="filterTimeSlotReturn === 'ALL' ? 'bg-zinc-700 text-white font-bold' : 'text-zinc-400 hover:text-zinc-200'" class="px-2 py-0.5 rounded transition-all text-[11px]" x-text="t('timeAll')">Tutti</button>
+                            <button type="button" @click="filterTimeSlotReturn = 'MORNING'" :class="filterTimeSlotReturn === 'MORNING' ? 'bg-indigo-600 text-white font-bold' : 'text-zinc-400 hover:text-zinc-200'" class="px-2 py-0.5 rounded transition-all text-[11px]" x-text="t('timeMorning')">Mattina (06-12)</button>
+                            <button type="button" @click="filterTimeSlotReturn = 'AFTERNOON'" :class="filterTimeSlotReturn === 'AFTERNOON' ? 'bg-indigo-600 text-white font-bold' : 'text-zinc-400 hover:text-zinc-200'" class="px-2 py-0.5 rounded transition-all text-[11px]" x-text="t('timeAfternoon')">Pomeriggio (12-18)</button>
+                            <button type="button" @click="filterTimeSlotReturn = 'EVENING'" :class="filterTimeSlotReturn === 'EVENING' ? 'bg-indigo-600 text-white font-bold' : 'text-zinc-400 hover:text-zinc-200'" class="px-2 py-0.5 rounded transition-all text-[11px]" x-text="t('timeEvening')">Sera (18-24)</button>
+                        </div>
                     </div>
                 </div>
 
@@ -919,18 +933,22 @@
                                             </template>
                                             <div class="grid grid-cols-2 gap-1.5">
                                                 <a :href="deal.package_details.hotel_link" target="_blank"
-                                                   class="inline-flex items-center justify-center gap-1 px-2 py-1.5 text-[11px] font-bold text-emerald-200 bg-emerald-950/60 hover:bg-emerald-800/70 rounded-lg transition-all border border-emerald-700/60 hover:border-emerald-500 shadow-sm"
+                                                   class="flex flex-col items-center justify-center py-1.5 px-1 text-[11px] font-bold text-emerald-200 bg-emerald-950/60 hover:bg-emerald-800/70 rounded-lg transition-all border border-emerald-700/60 hover:border-emerald-500 shadow-sm leading-tight text-center"
                                                    :title="t('hotelBtn')">
-                                                    <svg class="w-3 h-3 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-                                                    <span>Booking</span>
-                                                    <span class="text-[8px] bg-emerald-800/80 text-emerald-200 px-1 py-0.2 rounded ml-0.5 font-sans" :title="query.adults >= 3 ? 'Tariffa hotel verificata' : 'Consigliato (Miglior tariffa verificata)'" x-text="query.adults >= 3 ? 'Verificato' : 'Top'"></span>
+                                                    <div class="flex items-center gap-1">
+                                                        <svg class="w-3 h-3 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                                                        <span>Booking</span>
+                                                    </div>
+                                                    <span class="text-[8px] bg-emerald-800/80 text-emerald-200 px-1.5 py-0.5 rounded mt-0.5 font-sans whitespace-nowrap tracking-tight" :title="query.adults >= 3 ? 'Tariffa hotel verificata' : 'Consigliato (Miglior tariffa verificata)'" x-text="query.adults >= 3 ? 'Verificato' : 'Top'"></span>
                                                 </a>
                                                 <a x-show="deal.airbnb_deep_link" :href="deal.airbnb_deep_link" target="_blank"
-                                                   class="inline-flex items-center justify-center gap-1 px-2 py-1.5 text-[11px] font-bold text-rose-200 bg-rose-950/60 hover:bg-rose-800/70 rounded-lg border border-rose-700/60 hover:border-rose-500 transition-all shadow-sm"
+                                                   class="flex flex-col items-center justify-center py-1.5 px-1 text-[11px] font-bold text-rose-200 bg-rose-950/60 hover:bg-rose-800/70 rounded-lg border border-rose-700/60 hover:border-rose-500 transition-all shadow-sm leading-tight text-center"
                                                    :title="t('airbnbBenchmarkTitle')">
-                                                    <svg class="w-3 h-3 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-                                                    <span>Airbnb</span>
-                                                    <span class="text-[8px] bg-rose-800/80 text-rose-200 px-1 py-0.2 rounded ml-0.5 font-sans" :title="query.adults >= 3 ? 'Consigliato per 3+ ospiti (Appartamento)' : 'Benchmark appartamenti privati'" x-text="query.adults >= 3 ? 'Top 3+p' : 'Bench'"></span>
+                                                    <div class="flex items-center gap-1">
+                                                        <svg class="w-3 h-3 text-rose-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+                                                        <span>Airbnb</span>
+                                                    </div>
+                                                    <span class="text-[8px] bg-rose-800/80 text-rose-200 px-1.5 py-0.5 rounded mt-0.5 font-sans whitespace-nowrap tracking-tight" :title="query.adults >= 3 ? 'Consigliato per 3+ ospiti (Appartamento)' : 'Benchmark appartamenti privati'" x-text="query.adults >= 3 ? 'Top 3+p' : 'Bench'"></span>
                                                 </a>
                                             </div>
                                             <div x-show="deal.required_vpn_country && deal.required_vpn_country !== 'IT'" class="text-[10px] text-indigo-400 font-medium mt-0.5 flex items-center justify-center gap-1">
@@ -943,17 +961,21 @@
                                             <template x-if="deal.deal_type === 'accommodation'">
                                                 <div class="grid grid-cols-2 gap-1.5">
                                                     <a :href="deal.deep_link" target="_blank"
-                                                       class="inline-flex items-center justify-center gap-1 px-2.5 py-2 text-xs font-bold text-emerald-200 bg-emerald-950/60 hover:bg-emerald-800/70 rounded-lg transition-all border border-emerald-700/60 hover:border-emerald-500 shadow-sm">
-                                                        <svg class="w-3 h-3 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-                                                        <span>Booking</span>
-                                                        <span class="text-[9px] bg-emerald-800/80 text-emerald-200 px-1 py-0.2 rounded font-mono">€<span x-text="deal.price_eur.toFixed(0)"></span></span>
+                                                       class="flex flex-col items-center justify-center py-1.5 px-1 text-xs font-bold text-emerald-200 bg-emerald-950/60 hover:bg-emerald-800/70 rounded-lg transition-all border border-emerald-700/60 hover:border-emerald-500 shadow-sm leading-tight text-center">
+                                                        <div class="flex items-center gap-1">
+                                                            <svg class="w-3 h-3 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                                                            <span>Booking</span>
+                                                        </div>
+                                                        <span class="text-[9px] bg-emerald-800/80 text-emerald-200 px-1.5 py-0.5 rounded mt-0.5 font-mono whitespace-nowrap">€<span x-text="deal.price_eur.toFixed(0)"></span></span>
                                                     </a>
                                                     <a x-show="deal.airbnb_deep_link" :href="deal.airbnb_deep_link" target="_blank"
-                                                       class="inline-flex items-center justify-center gap-1 px-2.5 py-2 text-xs font-bold text-rose-200 bg-rose-950/60 hover:bg-rose-800/70 rounded-lg border border-rose-700/60 hover:border-rose-500 transition-all shadow-sm"
+                                                       class="flex flex-col items-center justify-center py-1.5 px-1 text-xs font-bold text-rose-200 bg-rose-950/60 hover:bg-rose-800/70 rounded-lg border border-rose-700/60 hover:border-rose-500 transition-all shadow-sm leading-tight text-center"
                                                        :title="t('airbnbBenchmarkTitle')">
-                                                        <svg class="w-3 h-3 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-                                                        <span>Airbnb</span>
-                                                        <span class="text-[8px] bg-rose-800/80 text-rose-200 px-1 py-0.2 rounded font-sans">Bench</span>
+                                                        <div class="flex items-center gap-1">
+                                                            <svg class="w-3 h-3 text-rose-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+                                                            <span>Airbnb</span>
+                                                        </div>
+                                                        <span class="text-[8px] bg-rose-800/80 text-rose-200 px-1.5 py-0.5 rounded mt-0.5 font-sans whitespace-nowrap">Bench</span>
                                                     </a>
                                                 </div>
                                             </template>
@@ -1034,15 +1056,21 @@
                                         </div>
                                         <div class="grid grid-cols-2 gap-1.5 pt-0.5">
                                             <a :href="deal.package_details.hotel_link" target="_blank"
-                                               class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-bold text-emerald-200 bg-emerald-950/60 hover:bg-emerald-800/70 rounded-lg border border-emerald-700/60">
-                                                <span>Booking</span>
-                                                <span class="text-[9px] bg-emerald-800/80 px-1 py-0.2 rounded font-sans" x-text="query.adults >= 3 ? 'Verificato' : 'Top'"></span>
+                                               class="flex flex-col items-center justify-center py-1.5 px-1 text-xs font-bold text-emerald-200 bg-emerald-950/60 hover:bg-emerald-800/70 rounded-lg border border-emerald-700/60 leading-tight text-center">
+                                                <div class="flex items-center gap-1">
+                                                    <svg class="w-3 h-3 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                                                    <span>Booking</span>
+                                                </div>
+                                                <span class="text-[8px] bg-emerald-800/80 px-1.5 py-0.5 rounded mt-0.5 font-sans whitespace-nowrap" x-text="query.adults >= 3 ? 'Verificato' : 'Top'"></span>
                                             </a>
                                             <a x-show="deal.airbnb_deep_link" :href="deal.airbnb_deep_link" target="_blank"
-                                               class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-bold text-rose-200 bg-rose-950/60 hover:bg-rose-800/70 rounded-lg border border-rose-700/60"
+                                               class="flex flex-col items-center justify-center py-1.5 px-1 text-xs font-bold text-rose-200 bg-rose-950/60 hover:bg-rose-800/70 rounded-lg border border-rose-700/60 leading-tight text-center"
                                                :title="t('airbnbBenchmarkTitle')">
-                                                <span>Airbnb</span>
-                                                <span class="text-[9px] bg-rose-800/80 px-1 py-0.2 rounded font-sans" x-text="query.adults >= 3 ? 'Top 3+p' : 'Bench'"></span>
+                                                <div class="flex items-center gap-1">
+                                                    <svg class="w-3 h-3 text-rose-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+                                                    <span>Airbnb</span>
+                                                </div>
+                                                <span class="text-[8px] bg-rose-800/80 px-1.5 py-0.5 rounded mt-0.5 font-sans whitespace-nowrap" x-text="query.adults >= 3 ? 'Top 3+p' : 'Bench'"></span>
                                             </a>
                                         </div>
                                         <div x-show="deal.required_vpn_country && deal.required_vpn_country !== 'IT'" class="text-[10px] text-indigo-400 font-medium mt-1 text-center">
@@ -1055,15 +1083,21 @@
                                         <template x-if="deal.deal_type === 'accommodation'">
                                             <div class="grid grid-cols-2 gap-1.5">
                                                 <a :href="deal.deep_link" target="_blank"
-                                                   class="inline-flex items-center justify-center gap-1 px-2.5 py-2 text-xs font-bold text-emerald-200 bg-emerald-950/60 hover:bg-emerald-800/70 rounded-lg border border-emerald-700/60">
-                                                    <span>Booking</span>
-                                                    <span class="text-[9px] bg-emerald-800/80 text-emerald-200 px-1 py-0.2 rounded font-mono">€<span x-text="deal.price_eur.toFixed(0)"></span></span>
+                                                   class="flex flex-col items-center justify-center py-1.5 px-1 text-xs font-bold text-emerald-200 bg-emerald-950/60 hover:bg-emerald-800/70 rounded-lg border border-emerald-700/60 leading-tight text-center">
+                                                    <div class="flex items-center gap-1">
+                                                        <svg class="w-3 h-3 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                                                        <span>Booking</span>
+                                                    </div>
+                                                    <span class="text-[9px] bg-emerald-800/80 text-emerald-200 px-1.5 py-0.5 rounded mt-0.5 font-mono whitespace-nowrap">€<span x-text="deal.price_eur.toFixed(0)"></span></span>
                                                 </a>
                                                 <a x-show="deal.airbnb_deep_link" :href="deal.airbnb_deep_link" target="_blank"
-                                                   class="inline-flex items-center justify-center gap-1 px-2.5 py-2 text-xs font-bold text-rose-200 bg-rose-950/60 hover:bg-rose-800/70 rounded-lg border border-rose-700/60"
+                                                   class="flex flex-col items-center justify-center py-1.5 px-1 text-xs font-bold text-rose-200 bg-rose-950/60 hover:bg-rose-800/70 rounded-lg border border-rose-700/60 leading-tight text-center"
                                                    :title="t('airbnbBenchmarkTitle')">
-                                                    <span>Airbnb</span>
-                                                    <span class="text-[8px] bg-rose-800/80 text-rose-200 px-1 py-0.2 rounded font-sans">Bench</span>
+                                                    <div class="flex items-center gap-1">
+                                                        <svg class="w-3 h-3 text-rose-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+                                                        <span>Airbnb</span>
+                                                    </div>
+                                                    <span class="text-[8px] bg-rose-800/80 text-rose-200 px-1.5 py-0.5 rounded mt-0.5 font-sans whitespace-nowrap">Bench</span>
                                                 </a>
                                             </div>
                                         </template>
@@ -1118,7 +1152,8 @@
                 todayDate: new Date().toISOString().split('T')[0],
                 quota: { used: 230, limit: 530, remaining: 300 },
                 selectedDateFilter: null,
-                filterTimeSlot: 'ALL',
+                filterTimeSlotOutbound: 'ALL',
+                filterTimeSlotReturn: 'ALL',
                 filterAirport: 'ALL',
                 showAdvancedFilters: false,
                 query: {
@@ -1185,6 +1220,8 @@
                             matrixStripHotels: 'Matrice Check-In Alloggi (Prezzo Soggiorno - Click per filtrare)',
                             showAllDates: 'Mostra tutte le date',
                             depTimeLabel: 'Fascia Oraria',
+                            depTimeAndata: 'Fascia Andata',
+                            depTimeRitorno: 'Fascia Ritorno',
                             airportLabel: 'Aeroporto Decollo',
                             timeAll: 'Tutti',
                             timeMorning: 'Mattina (06-12)',
@@ -1308,6 +1345,8 @@
                             matrixStripHotels: 'Accommodation Check-In Matrix (Stay Price - Click to filter)',
                             showAllDates: 'Show all dates',
                             depTimeLabel: 'Time Window',
+                            depTimeAndata: 'Outbound Time',
+                            depTimeRitorno: 'Return Time',
                             airportLabel: 'Departure Airport',
                             timeAll: 'All',
                             timeMorning: 'Morning (06-12)',
@@ -1561,6 +1600,10 @@
                     return (this.results || []).some(d => d.deal_type === 'package');
                 },
 
+                get hasReturnFlights() {
+                    return (this.results || []).some(d => Boolean(d.return_departure_time || (d.package_details && d.package_details.return_departure_time) || (d.package_details && d.package_details.is_round_trip)));
+                },
+
                 get packageCount() {
                     return (this.results || []).filter(d => d.deal_type === 'package').length;
                 },
@@ -1591,15 +1634,29 @@
                         list = list.filter(d => (d.matrix_context || d.id || '').includes(this.selectedDateFilter));
                     }
 
-                    // Filter by Departure Time Slot
-                    if (this.filterTimeSlot !== 'ALL') {
+                    // Filter by Departure Time Slot (Outbound)
+                    if (this.filterTimeSlotOutbound !== 'ALL') {
                         list = list.filter(d => {
                             if (!d.departure_time) return true;
                             const h = parseInt(d.departure_time.split(':')[0], 10);
                             if (isNaN(h)) return true;
-                            if (this.filterTimeSlot === 'MORNING') return h >= 6 && h < 12;
-                            if (this.filterTimeSlot === 'AFTERNOON') return h >= 12 && h < 18;
-                            if (this.filterTimeSlot === 'EVENING') return h >= 18 || h < 6;
+                            if (this.filterTimeSlotOutbound === 'MORNING') return h >= 6 && h < 12;
+                            if (this.filterTimeSlotOutbound === 'AFTERNOON') return h >= 12 && h < 18;
+                            if (this.filterTimeSlotOutbound === 'EVENING') return h >= 18 || h < 6;
+                            return true;
+                        });
+                    }
+
+                    // Filter by Return Time Slot (Return)
+                    if (this.filterTimeSlotReturn !== 'ALL') {
+                        list = list.filter(d => {
+                            const retTime = d.return_departure_time || (d.package_details && d.package_details.return && d.package_details.return.departure_time);
+                            if (!retTime) return true;
+                            const h = parseInt(retTime.split(':')[0], 10);
+                            if (isNaN(h)) return true;
+                            if (this.filterTimeSlotReturn === 'MORNING') return h >= 6 && h < 12;
+                            if (this.filterTimeSlotReturn === 'AFTERNOON') return h >= 12 && h < 18;
+                            if (this.filterTimeSlotReturn === 'EVENING') return h >= 18 || h < 6;
                             return true;
                         });
                     }
@@ -1948,6 +2005,10 @@
                         facilities: [],
                         order_by: 'popularity'
                     };
+                    this.filterTimeSlotOutbound = 'ALL';
+                    this.filterTimeSlotReturn = 'ALL';
+                    this.filterAirport = 'ALL';
+                    this.selectedDateFilter = null;
                     this.errorMessage = null;
                 },
 

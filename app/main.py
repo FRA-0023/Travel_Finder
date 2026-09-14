@@ -159,7 +159,8 @@ async def search(query: SearchQuery, save_history: bool = True, force_live: bool
     for d in all_deals:
         if d.deal_type == "flight" and d.departure_time:
             ctx_clean = (d.matrix_context or "").split(" (")[0].strip()
-            slot_key = f"{ctx_clean}_{d.departure_time}"
+            ret_time = d.return_departure_time or ""
+            slot_key = f"{ctx_clean}_{d.departure_time}_{ret_time}"
             carrier_clean = (d.sub_provider or "").split(" (")[0].strip()
             
             if slot_key not in codeshare_flights:
