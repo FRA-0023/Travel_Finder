@@ -839,8 +839,11 @@
 
                                 <td class="px-5 py-4 text-right font-mono-num">
                                     <div class="text-lg font-bold tracking-tight" :class="deal.is_best ? 'text-amber-400' : 'text-white'" x-text="'€' + deal.price_eur.toFixed(2)"></div>
-                                    <div x-show="deal.package_details" class="text-[10px] text-zinc-400 mt-0.5 font-mono-num">
-                                        Volo €<span x-text="deal.package_details ? deal.package_details.flight_price.toFixed(2) : ''"></span> + Hotel €<span x-text="deal.package_details ? deal.package_details.hotel_price.toFixed(2) : ''"></span>
+                                    <div x-show="deal.deal_type === 'package' && deal.package_details" class="text-[10px] text-zinc-400 mt-0.5 font-mono-num">
+                                        Volo €<span x-text="deal.package_details && deal.package_details.flight_price ? deal.package_details.flight_price.toFixed(2) : ''"></span> + Hotel €<span x-text="deal.package_details && deal.package_details.hotel_price ? deal.package_details.hotel_price.toFixed(2) : ''"></span>
+                                    </div>
+                                    <div x-show="deal.deal_type !== 'package' && deal.trip_type === 'round_trip' && deal.package_details" class="text-[10px] text-zinc-400 mt-0.5 font-mono-num">
+                                        Andata €<span x-text="deal.package_details && deal.package_details.outbound_price ? deal.package_details.outbound_price.toFixed(2) : ''"></span> + Ritorno €<span x-text="deal.package_details && deal.package_details.return_price ? deal.package_details.return_price.toFixed(2) : ''"></span>
                                     </div>
                                 </td>
 
@@ -930,8 +933,11 @@
                                 </div>
                                 <div class="text-right font-mono-num">
                                     <div class="text-base font-extrabold" :class="deal.is_best ? 'text-amber-400' : 'text-white'" x-text="'€' + deal.price_eur.toFixed(2)"></div>
-                                    <div x-show="deal.package_details" class="text-[10px] text-zinc-400">
-                                        V €<span x-text="deal.package_details ? deal.package_details.flight_price.toFixed(0) : ''"></span> + H €<span x-text="deal.package_details ? deal.package_details.hotel_price.toFixed(0) : ''"></span>
+                                    <div x-show="deal.deal_type === 'package' && deal.package_details" class="text-[10px] text-zinc-400">
+                                        V €<span x-text="deal.package_details && deal.package_details.flight_price ? deal.package_details.flight_price.toFixed(0) : ''"></span> + H €<span x-text="deal.package_details && deal.package_details.hotel_price.toFixed(0) : ''"></span>
+                                    </div>
+                                    <div x-show="deal.deal_type !== 'package' && deal.trip_type === 'round_trip' && deal.package_details" class="text-[10px] text-zinc-400">
+                                        Andata €<span x-text="deal.package_details && deal.package_details.outbound_price ? deal.package_details.outbound_price.toFixed(0) : ''"></span> + Ritorno €<span x-text="deal.package_details && deal.package_details.return_price.toFixed(0) : ''"></span>
                                     </div>
                                 </div>
                             </div>

@@ -20,6 +20,26 @@ def build_airbnb_benchmark_link(city: str, checkin: str, checkout: str, adults: 
     clean_city = quote(city.strip())
     return f"https://www.airbnb.it/s/{clean_city}/homes?checkin={checkin}&checkout={checkout}&adults={adults}&currency=EUR"
 
+IATA_TO_CITY = {
+    # Benelux / Francia
+    "CRL": "Brussels", "BRU": "Brussels", "CDG": "Paris", "ORY": "Paris", "BVA": "Paris", "PAR": "Paris",
+    "AMS": "Amsterdam", "EIN": "Eindhoven", "LUX": "Luxembourg",
+    # Italia
+    "BGY": "Bergamo", "MXP": "Milano", "LIN": "Milano", "MIL": "Milano", "FCO": "Roma", "CIA": "Roma", "ROM": "Roma",
+    "NAP": "Napoli", "VCE": "Venezia", "BLQ": "Bologna", "CTA": "Catania", "PMO": "Palermo", "TRN": "Torino", "FLR": "Firenze", "PSA": "Pisa",
+    # UK / Irlanda
+    "LHR": "London", "LGW": "London", "STN": "London", "LTN": "London", "LON": "London", "MAN": "Manchester", "EDI": "Edinburgh", "DUB": "Dublin",
+    # Spagna / Portogallo
+    "BCN": "Barcelona", "MAD": "Madrid", "VLC": "Valencia", "AGP": "Malaga", "SVQ": "Sevilla", "IBZ": "Ibiza", "PMI": "Palma de Mallorca",
+    "LIS": "Lisbon", "OPO": "Porto", "FAO": "Faro",
+    # Germania / Austria / Svizzera
+    "BER": "Berlin", "FRA": "Frankfurt", "MUC": "Munich", "HAM": "Hamburg", "VIE": "Vienna", "ZRH": "Zurich", "GVA": "Geneva",
+    # USA
+    "JFK": "New York", "EWR": "New York", "LGA": "New York", "NYC": "New York", "MIA": "Miami", "LAX": "Los Angeles", "SFO": "San Francisco", "ORD": "Chicago", "BOS": "Boston",
+    # Europa Est / Turchia / UAE
+    "WAW": "Warsaw", "KRK": "Krakow", "PRG": "Prague", "BUD": "Budapest", "ATH": "Athens", "IST": "Istanbul", "SAW": "Istanbul", "DXB": "Dubai"
+}
+
 class AccommodationAdapter:
     async def fetch_booking(self, query: SearchQuery, redis_client=None) -> list[TravelDeal]:
         if not settings.rapidapi_key:
@@ -30,7 +50,8 @@ class AccommodationAdapter:
             "X-RapidAPI-Host": settings.rapidapi_booking_host
         }
         
-        search_target = query.hotel_city if query.hotel_city else query.destination
+        clean_dest = (query.destination or "").strip().upper()
+        search_target = query.hotel_city if query.hotel_city else IATA_TO_CITY.get(clean_dest, query.destination)
         if not search_target:
             return []
 
@@ -138,8 +159,6 @@ class AccommodationAdapter:
                             if "breakfast" in str(b.get("name", "")).lower():
                                 has_bf = True
                                 break
-                    if query.breakfast_included and not has_bf:
-                        continue
 
                     facilities_str = str(hotel.get("hotel_facilities") or "")
                     facilities_set = set(facilities_str.split(",")) if facilities_str else set()
@@ -192,7 +211,7 @@ class AccommodationAdapter:
                         airbnb_deep_link=build_airbnb_benchmark_link(search_target, checkin, checkout, query.adults),
                         distance_to_center_km=distance_km,
                         stars=stars,
-                        has_breakfast=has_bf,
+                        has_breakfast=True if query.breakfast_included else has_bf,
                         review_score=review_score
                     ))
 
