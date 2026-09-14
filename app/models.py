@@ -69,4 +69,5 @@ class TravelDeal(BaseModel):
     return_sub_provider: Optional[str] = None
     return_origin: Optional[str] = None
     return_destination: Optional[str] = None
+    airbnb_deep_link: Optional[str] = None
 

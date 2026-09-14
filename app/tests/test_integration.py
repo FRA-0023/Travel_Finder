@@ -174,6 +174,15 @@ def test_build_booking_hotel_link():
     assert "no_rooms=1" in url
     assert "selected_currency=EUR" in url
 
+def test_build_airbnb_benchmark_link():
+    from app.adapters.accommodations import build_airbnb_benchmark_link
+    url = build_airbnb_benchmark_link("Bergamo", "2026-10-15", "2026-10-18", adults=2)
+    assert "https://www.airbnb.it/s/Bergamo/homes" in url
+    assert "checkin=2026-10-15" in url
+    assert "checkout=2026-10-18" in url
+    assert "adults=2" in url
+    assert "currency=EUR" in url
+
 def test_search_accommodation_multi_date_and_history():
     async def _test():
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:

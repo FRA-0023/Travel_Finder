@@ -77,8 +77,9 @@ All search states and multi-date matrices are persisted in an append-only Redis 
 | **Metropolitan Hub Routing** | Automatic expansion of metro codes (e.g., MIL -> MXP, LIN, BGY) | ✅ Verified |
 | **Strict Direct Flight Filter** | Eliminates layovers and indirect stopover noise | ✅ Verified |
 | **Geo-Arbitrage & Point of Sale** | VPN simulation across US, GB, PL, ES, DE, TR & auto-detect destination to bypass price discrimination | ✅ Verified (Tailored Deep Links) |
+| **Airbnb Benchmark Comparator** | Zero-quota parameterized deep link to Airbnb apartments for identical dates & guest count | ✅ Verified (0 API Quota Cost) |
 | **Redis History & Deduplication** | Canonical semantic signature prevents redundant storage on navigation | ✅ Verified |
-| **Automated CI Pipeline** | GitHub Actions workflow executing full integration test suite on Python 3.11/3.12 | ✅ 14/14 Tests Passing (100%) |
+| **Automated CI Pipeline** | GitHub Actions workflow executing full integration test suite on Python 3.11/3.12 | ✅ 15/15 Tests Passing (100%) |
 
 ---
 

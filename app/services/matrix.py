@@ -167,6 +167,7 @@ def generate_combined_packages(deals: list[TravelDeal], query: SearchQuery) -> l
                     departure_time=fl.departure_time,
                     accommodation_name=h_name,
                     deep_link=fl.deep_link,
+                    airbnb_deep_link=ht.airbnb_deep_link,
                     return_flight_number=fl.return_flight_number,
                     return_departure_time=fl.return_departure_time,
                     return_deep_link=fl.return_deep_link,
@@ -183,6 +184,7 @@ def generate_combined_packages(deals: list[TravelDeal], query: SearchQuery) -> l
                         "flight_link": fl.deep_link,
                         "return_flight_link": fl.return_deep_link,
                         "hotel_link": ht.deep_link,
+                        "airbnb_link": ht.airbnb_deep_link,
                         "total_price": tot_price,
                         "nights": query.nights,
                         "is_round_trip": fl.trip_type == "round_trip"

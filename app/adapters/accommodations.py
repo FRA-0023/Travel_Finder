@@ -15,6 +15,11 @@ def build_booking_hotel_link(base_url: str | None, dest_id: str | None, dest_typ
     d_type = dest_type or "city"
     return f"https://www.booking.com/searchresults.html?dest_id={d_id}&dest_type={d_type}&{params}"
 
+def build_airbnb_benchmark_link(city: str, checkin: str, checkout: str, adults: int = 1) -> str:
+    from urllib.parse import quote
+    clean_city = quote(city.strip())
+    return f"https://www.airbnb.it/s/{clean_city}/homes?checkin={checkin}&checkout={checkout}&adults={adults}&currency=EUR"
+
 class AccommodationAdapter:
     async def fetch_booking(self, query: SearchQuery, redis_client=None) -> list[TravelDeal]:
         if not settings.rapidapi_key:
@@ -184,6 +189,7 @@ class AccommodationAdapter:
                         price_eur=price,
                         accommodation_name=name,
                         deep_link=url,
+                        airbnb_deep_link=build_airbnb_benchmark_link(search_target, checkin, checkout, query.adults),
                         distance_to_center_km=distance_km,
                         stars=stars,
                         has_breakfast=has_bf,
