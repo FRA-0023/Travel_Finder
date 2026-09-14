@@ -139,9 +139,33 @@ async def search(query: SearchQuery, save_history: bool = True):
         all_deals.extend(fresh_deals)
         await asyncio.sleep(0.4)
 
-    # 3. Deduplicazione reale: elimina solo duplicati esatti
-    unique_deals = {}
+    # 3. Deduplicazione Intelligente: Anti-Codeshare per voli e unicità hotel
+    # Se due voli hanno medesima tratta, data e orario di decollo (es. Finnair e American Airlines),
+    # si tratta dello stesso aereo fisico in alleanza: manteniamo solo la tariffa più economica!
+    codeshare_flights = {}
+    other_deals = []
+    
     for d in all_deals:
+        if d.deal_type == "flight" and d.departure_time:
+            ctx_clean = (d.matrix_context or "").split(" (")[0].strip()
+            slot_key = f"{ctx_clean}_{d.departure_time}"
+            if slot_key not in codeshare_flights:
+                codeshare_flights[slot_key] = d
+            else:
+                existing = codeshare_flights[slot_key]
+                if d.price_eur < existing.price_eur:
+                    if d.sub_provider and existing.sub_provider and d.sub_provider != existing.sub_provider:
+                        d.sub_provider = f"{d.sub_provider} (Codeshare: {existing.sub_provider})"
+                    codeshare_flights[slot_key] = d
+                else:
+                    if d.sub_provider and existing.sub_provider and d.sub_provider != existing.sub_provider and "Codeshare:" not in (existing.sub_provider or ""):
+                        existing.sub_provider = f"{existing.sub_provider} (Codeshare: {d.sub_provider})"
+        else:
+            other_deals.append(d)
+
+    intermediate_deals = list(codeshare_flights.values()) + other_deals
+    unique_deals = {}
+    for d in intermediate_deals:
         key = f"{d.id}_{d.matrix_context}_{d.flight_number}_{d.departure_time}_{d.price_eur}_{d.accommodation_name}"
         if key not in unique_deals:
             unique_deals[key] = d

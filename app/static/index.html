@@ -374,6 +374,10 @@
                             <span class="text-zinc-500 text-[10px] uppercase" x-text="t('optional')">Opzionale</span>
                         </div>
                         <input type="date" x-model="query.date_to" :min="query.date_from || todayDate" class="w-full input-dark rounded-xl px-3.5 py-2 text-sm text-zinc-200 font-mono-num">
+                        <p x-show="query.mode === 'ACCOMMODATION_ONLY' && !query.date_to" class="text-[11px] text-emerald-400/90 mt-1 flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                            <span>Imposta <strong>Data Fine</strong> per confrontare date di check-in alternative nella Matrice</span>
+                        </p>
                         <p class="text-[11px] text-zinc-400 mt-1 flex items-center gap-1" x-show="matrixDaysCount > 1">
                             <span class="w-1.5 h-1.5 rounded-full bg-indigo-400"></span>
                             <span><span x-text="t('activeWindow')">Finestra attiva:</span> <strong class="text-indigo-300 font-mono-num" x-text="matrixDaysCount"></strong> <span x-text="t('permutedDays')">giorni permutati</span></span>
@@ -615,7 +619,7 @@
                 <div class="flex items-center justify-between gap-2 mb-2">
                     <div class="text-[11px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
                         <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                        <span x-text="t('matrixStripTitle')">Matrice Prezzi per Data (Click per filtrare)</span>
+                        <span x-text="query.mode === 'ACCOMMODATION_ONLY' ? (t('matrixStripHotels') || 'Matrice Check-In Alloggi (Prezzo Minimo Soggiorno - Click per filtrare)') : t('matrixStripTitle')">Matrice Prezzi per Data (Click per filtrare)</span>
                     </div>
                     <button x-show="selectedDateFilter" @click="selectedDateFilter = null" class="text-[11px] text-blue-400 hover:text-blue-300 hover:underline cursor-pointer">
                         <span x-text="t('showAllDates')">Mostra tutte le date</span>
@@ -631,7 +635,10 @@
                                 <span x-show="day.is_best" class="text-[9px] font-extrabold bg-amber-500/20 text-amber-400 px-1 py-0.2 rounded border border-amber-500/40">BEST</span>
                             </div>
                             <div class="text-xs font-bold text-zinc-200 mt-0.5" x-text="day.formattedDate"></div>
-                            <div class="text-sm font-bold font-mono-num mt-1" :class="day.is_best ? 'text-amber-400' : 'text-blue-400'" x-text="'€' + day.minPrice.toFixed(0)"></div>
+                            <div class="flex items-baseline gap-1 mt-1">
+                                <span class="text-sm font-bold font-mono-num" :class="day.is_best ? 'text-amber-400' : 'text-blue-400'" x-text="'€' + day.minPrice.toFixed(0)"></span>
+                                <span x-show="query.mode === 'ACCOMMODATION_ONLY' && query.nights > 1" class="text-[10px] text-zinc-400 font-mono-num" x-text="'(' + Math.round(day.minPrice / query.nights) + '€/n)'"></span>
+                            </div>
                         </button>
                     </template>
                 </div>
@@ -904,6 +911,7 @@
                             roundTrip: 'Andata e Ritorno',
                             roundTripHint: 'Ritorno coordinato: Data Partenza + Notti di soggiorno',
                             matrixStripTitle: 'Matrice Prezzi per Data (Click per filtrare)',
+                            matrixStripHotels: 'Matrice Check-In Alloggi (Prezzo Soggiorno - Click per filtrare)',
                             showAllDates: 'Mostra tutte le date',
                             depTimeLabel: 'Fascia Oraria',
                             airportLabel: 'Aeroporto Decollo',
@@ -1012,6 +1020,7 @@
                             roundTrip: 'Round-Trip',
                             roundTripHint: 'Return coordinated: Departure Date + Nights stay',
                             matrixStripTitle: 'Matrix Price Strip by Date (Click to filter)',
+                            matrixStripHotels: 'Accommodation Check-In Matrix (Stay Price - Click to filter)',
                             showAllDates: 'Show all dates',
                             depTimeLabel: 'Time Window',
                             airportLabel: 'Departure Airport',

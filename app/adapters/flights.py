@@ -22,10 +22,26 @@ def sanitize_iata(code: str, airline_key: str) -> tuple[str, bool]:
             return mapped, False
     return clean, is_metro
 
-def build_direct_airline_link(airline: str, origin: str, destination: str, date: str, adults: int) -> str:
+def build_direct_airline_link(airline: str, origin: str, destination: str, date: str, adults: int, flight_number: str = "") -> str:
     air_low = (airline or "").lower()
+    fn_low = (flight_number or "").lower()
     
-    if "ryanair" in air_low:
+    # Rilevamento Gruppo Ryanair (inclusi Malta Air e Buzz con codici FR, AL, RR)
+    is_ryanair = "ryanair" in air_low or "malta air" in air_low or "buzz" in air_low or fn_low.startswith("fr") or fn_low.startswith("al")
+    # Rilevamento Gruppo EasyJet (EZY, U2, EJU)
+    is_easyjet = "easyjet" in air_low or fn_low.startswith("u2") or fn_low.startswith("ezy")
+    # Rilevamento Gruppo Wizz Air (W6, W4, W9)
+    is_wizz = "wizz" in air_low or fn_low.startswith("w6") or fn_low.startswith("w4")
+    # Rilevamento Emirates (EK)
+    is_emirates = "emirates" in air_low or fn_low.startswith("ek")
+    # Rilevamento American Airlines (AA)
+    is_aa = "american" in air_low or fn_low.startswith("aa")
+    # Rilevamento Finnair (AY)
+    is_finnair = "finnair" in air_low or fn_low.startswith("ay")
+    # Rilevamento ITA Airways (AZ)
+    is_ita = "ita airways" in air_low or "alitalia" in air_low or fn_low.startswith("az")
+
+    if is_ryanair:
         o_clean, o_metro = sanitize_iata(origin, "ryanair")
         d_clean, d_metro = sanitize_iata(destination, "ryanair")
         if o_metro or d_metro:
@@ -37,22 +53,32 @@ def build_direct_airline_link(airline: str, origin: str, destination: str, date:
             f"&tpStartDate={date}&tpAdults={adults}&tpOriginIata={o_clean}&tpDestinationIata={d_clean}"
             f"&tpIsConnectedFlight=false&tpIsReturn=false"
         )
-    elif "easyjet" in air_low:
+    elif is_easyjet:
         o_clean, o_metro = sanitize_iata(origin, "easyjet")
         d_clean, d_metro = sanitize_iata(destination, "easyjet")
         if o_metro or d_metro:
             return f"https://www.google.com/travel/flights?q=Flights%20from%20{o_clean}%20to%20{d_clean}%20on%20{date}%20oneway"
         return f"https://www.easyjet.com/it/buy/flights?origin={o_clean}&destination={d_clean}&outboundDate={date}&adults={adults}"
-    elif "wizz" in air_low:
+    elif is_wizz:
         o_clean, o_metro = sanitize_iata(origin, "wizz")
         d_clean, d_metro = sanitize_iata(destination, "wizz")
         if o_metro or d_metro:
             return f"https://www.google.com/travel/flights?q=Flights%20from%20{o_clean}%20to%20{d_clean}%20on%20{date}%20oneway"
         return f"https://wizzair.com/it-it/booking/select-flight/{o_clean}/{d_clean}/{date}/null/{adults}/0/0/null"
-    elif "emirates" in air_low:
+    elif is_emirates:
         o_clean = origin.replace(".AIRPORT", "").replace(".CITY", "").strip().upper()
         d_clean = destination.replace(".AIRPORT", "").replace(".CITY", "").strip().upper()
         return f"https://www.emirates.com/it/italian/book/?from={o_clean}&to={d_clean}&departureDate={date}"
+    elif is_aa:
+        o_clean = origin.replace(".AIRPORT", "").replace(".CITY", "").strip().upper()
+        d_clean = destination.replace(".AIRPORT", "").replace(".CITY", "").strip().upper()
+        return f"https://www.aa.com/booking/find-flights?tripType=oneWay&originAirport={o_clean}&destinationAirport={d_clean}&departDate={date}&adults={adults}"
+    elif is_finnair:
+        o_clean = origin.replace(".AIRPORT", "").replace(".CITY", "").strip().upper()
+        d_clean = destination.replace(".AIRPORT", "").replace(".CITY", "").strip().upper()
+        return f"https://www.finnair.com/it-it/prenota-un-volo?origin={o_clean}&destination={d_clean}&departureDate={date}"
+    elif is_ita:
+        return "https://www.ita-airways.com/it_it"
     else:
         o_clean = origin.replace(".AIRPORT", "").replace(".CITY", "").strip().upper()
         d_clean = destination.replace(".AIRPORT", "").replace(".CITY", "").strip().upper()
@@ -113,7 +139,7 @@ class FlightAdapter:
                     "page_number": "0",
                     "currency": "EUR",
                     "adults": str(query.adults),
-                    "order_by": "BEST",
+                    "order_by": "CHEAPEST",
                     "flight_type": "ONEWAY",
                     "cabin_class": "ECONOMY"
                 }
@@ -126,7 +152,7 @@ class FlightAdapter:
 
                 data = response.json()
                 deals = []
-                for offer in data.get("flightOffers", [])[:15]:
+                for offer in data.get("flightOffers", [])[:30]:
                     try:
                         price = offer["priceBreakdown"]["total"]["units"] + (offer["priceBreakdown"]["total"]["nanos"] / 1e9)
                         if price <= 0:
@@ -149,7 +175,7 @@ class FlightAdapter:
                         actual_dep = leg.get("departureAirport", {}).get("code") or origin.replace(".AIRPORT", "").replace(".CITY", "")
                         actual_arr = leg.get("arrivalAirport", {}).get("code") or destination.replace(".AIRPORT", "").replace(".CITY", "")
                         
-                        direct_link = build_direct_airline_link(airline, actual_dep, actual_arr, date_from, query.adults)
+                        direct_link = build_direct_airline_link(airline, actual_dep, actual_arr, date_from, query.adults, flight_num)
                         ctx = f"{date_from} | {actual_dep} -> {actual_arr}"
                         
                         deals.append(TravelDeal(
