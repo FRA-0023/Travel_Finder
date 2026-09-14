@@ -98,7 +98,7 @@ async def search(query: SearchQuery, save_history: bool = True):
         hc_flag = (atomic_q.hotel_city or "").upper()
         
         cache_key = (
-            f"search:v6:{atomic_q.mode}:{tt_flag}:{atomic_q.origin or 'ANY'}:{atomic_q.destination or 'ANY'}:{hc_flag}:"
+            f"search:v7:{atomic_q.mode}:{tt_flag}:{atomic_q.origin or 'ANY'}:{atomic_q.destination or 'ANY'}:{hc_flag}:"
             f"{atomic_q.date_from}:N{atomic_q.nights}:A{atomic_q.adults}:R{atomic_q.rooms}:"
             f"D{d_flag}:M{m_flag}:S{s_flag}:DK{dk_flag}:BF{bf_flag}:BT{bt_flag}:F{fac_flag}"
         )
@@ -143,25 +143,32 @@ async def search(query: SearchQuery, save_history: bool = True):
     # Se due voli hanno medesima tratta, data e orario di decollo (es. Finnair e American Airlines),
     # si tratta dello stesso aereo fisico in alleanza: manteniamo solo la tariffa più economica!
     codeshare_flights = {}
+    codeshare_partners = {}
     other_deals = []
     
     for d in all_deals:
         if d.deal_type == "flight" and d.departure_time:
             ctx_clean = (d.matrix_context or "").split(" (")[0].strip()
             slot_key = f"{ctx_clean}_{d.departure_time}"
+            carrier_clean = (d.sub_provider or "").split(" (")[0].strip()
+            
             if slot_key not in codeshare_flights:
                 codeshare_flights[slot_key] = d
+                codeshare_partners[slot_key] = {carrier_clean} if carrier_clean else set()
             else:
                 existing = codeshare_flights[slot_key]
+                if carrier_clean:
+                    codeshare_partners[slot_key].add(carrier_clean)
                 if d.price_eur < existing.price_eur:
-                    if d.sub_provider and existing.sub_provider and d.sub_provider != existing.sub_provider:
-                        d.sub_provider = f"{d.sub_provider} (Codeshare: {existing.sub_provider})"
                     codeshare_flights[slot_key] = d
-                else:
-                    if d.sub_provider and existing.sub_provider and d.sub_provider != existing.sub_provider and "Codeshare:" not in (existing.sub_provider or ""):
-                        existing.sub_provider = f"{existing.sub_provider} (Codeshare: {d.sub_provider})"
         else:
             other_deals.append(d)
+
+    for slot_key, d in codeshare_flights.items():
+        base_carrier = (d.sub_provider or "").split(" (")[0].strip()
+        partners = [p for p in codeshare_partners.get(slot_key, set()) if p != base_carrier and p]
+        if partners:
+            d.sub_provider = f"{base_carrier} (Codeshare: {', '.join(sorted(partners))})"
 
     intermediate_deals = list(codeshare_flights.values()) + other_deals
     unique_deals = {}
