@@ -35,14 +35,18 @@ def expand_atomic_queries(query: SearchQuery) -> list[SearchQuery]:
     else:
         dates = [x.strip() for x in query.date_from.split(",") if x.strip()]
     
+    nights_list = list(range(query.nights, (query.max_nights or query.nights) + 1))
+
     atomic_queries = []
-    for o, d, hc, dt in itertools.product(origins, destinations, hotel_cities, dates):
+    for o, d, hc, dt, n in itertools.product(origins, destinations, hotel_cities, dates, nights_list):
         q = query.model_copy()
         q.origin = o or ""
         q.destination = d or ""
         q.hotel_city = hc
         q.date_from = dt
         q.date_to = None
+        q.nights = n
+        q.max_nights = n
         atomic_queries.append(q)
     return atomic_queries
 
@@ -112,6 +116,15 @@ def pair_round_trip_flights(
     combined_rt.sort(key=lambda x: x.price_eur)
     return combined_rt
 
+def extract_deal_nights(deal: TravelDeal, fallback: int = 1) -> int:
+    if deal.package_details and "nights" in deal.package_details:
+        return int(deal.package_details["nights"])
+    text = f"{deal.matrix_context or ''} {deal.id}"
+    m = re.search(r"\(?(\d+)N\)?", text)
+    if m:
+        return int(m.group(1))
+    return fallback
+
 def generate_combined_packages(deals: list[TravelDeal], query: SearchQuery) -> list[TravelDeal]:
     flights = [d for d in deals if d.deal_type == "flight" or d.flight_number]
     hotels = [d for d in deals if d.deal_type == "accommodation" or d.accommodation_name]
@@ -136,17 +149,25 @@ def generate_combined_packages(deals: list[TravelDeal], query: SearchQuery) -> l
         date_hotels = hotels_by_date[dt]
 
         for fl in date_flights:
+            fl_nights = extract_deal_nights(fl, fallback=query.nights)
             for ht in date_hotels:
+                ht_nights = extract_deal_nights(ht, fallback=query.nights)
+                
+                # Se il volo è A/R, verificare che la durata del volo coincida con quella dell'hotel
+                if fl.trip_type == "round_trip" and fl_nights != ht_nights:
+                    continue
+
+                pkg_nights = ht_nights if fl.trip_type == "round_trip" else ht_nights
                 tot_price = round(fl.price_eur + ht.price_eur, 2)
                 if query.max_price_eur and tot_price > query.max_price_eur:
                     continue
 
-                pkg_id = f"PKG_{dt}_{fl.id}_{ht.id}"
+                pkg_id = f"PKG_{dt}_{pkg_nights}N_{fl.id}_{ht.id}"
                 f_ctx = fl.matrix_context.split(" | ")[-1] if " | " in (fl.matrix_context or "") else (fl.flight_number or "Flight")
                 h_name = ht.accommodation_name or "Hotel"
 
                 tag_rt = " (A/R)" if fl.trip_type == "round_trip" else " (One-Way)"
-                pkg_ctx = f"{dt} ({query.nights}N){tag_rt} | {f_ctx} + {h_name}"
+                pkg_ctx = f"{dt} ({pkg_nights}N){tag_rt} | {f_ctx} + {h_name}"
                 if ht.distance_to_center_km is not None:
                     pkg_ctx += f" • {ht.distance_to_center_km:.1f}km center"
                 if ht.stars:
@@ -186,7 +207,7 @@ def generate_combined_packages(deals: list[TravelDeal], query: SearchQuery) -> l
                         "hotel_link": ht.deep_link,
                         "airbnb_link": ht.airbnb_deep_link,
                         "total_price": tot_price,
-                        "nights": query.nights,
+                        "nights": pkg_nights,
                         "is_round_trip": fl.trip_type == "round_trip"
                     }
                 ))

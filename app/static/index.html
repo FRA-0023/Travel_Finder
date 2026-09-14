@@ -411,11 +411,24 @@
                             <input type="number" x-model.number="query.adults" min="1" max="8" class="w-full input-dark rounded-xl px-2.5 py-2 text-sm text-center font-mono-num">
                         </div>
                         <div x-show="query.mode !== 'FLIGHT_ONLY' || query.trip_type === 'ROUND_TRIP'" x-collapse>
-                            <label class="block text-xs font-semibold text-zinc-300 mb-1" x-text="query.mode === 'FLIGHT_ONLY' ? (lang === 'en' ? 'Stay (Days)' : 'Permanenza (Giorni)') : t('nights')">Notti</label>
+                            <label class="block text-xs font-semibold text-zinc-300 mb-1" x-text="query.mode === 'FLIGHT_ONLY' ? (lang === 'en' ? 'Stay (Min Days)' : 'Permanenza (Min Giorni)') : (lang === 'en' ? 'Nights (Min)' : 'Notti (Min)')">Notti</label>
                             <input type="number" x-model.number="query.nights" min="1" max="30" class="w-full input-dark rounded-xl px-2.5 py-2 text-sm text-center font-mono-num">
                         </div>
                     </div>
                     
+                    <!-- Flexible Max Nights (Duration Arbitrage) -->
+                    <div x-show="query.mode !== 'FLIGHT_ONLY' || query.trip_type === 'ROUND_TRIP'" x-collapse>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-xs font-semibold text-zinc-300 flex items-center gap-1.5">
+                                <span x-text="lang === 'en' ? 'Max Nights' : 'Max Notti'">Max Notti</span>
+                                <span class="text-[9px] font-mono px-1 py-0.2 rounded bg-indigo-950/60 text-indigo-400 border border-indigo-800/40">FLEX ARBITRAGE</span>
+                            </label>
+                            <span class="text-zinc-500 text-[10px] uppercase" x-text="t('optional')">Opzionale</span>
+                        </div>
+                        <input type="number" x-model.number="query.max_nights" :min="query.nights || 1" :max="(query.nights || 1) + 5" placeholder="es. 3" class="w-full input-dark rounded-xl px-2.5 py-2 text-sm text-center font-mono-num">
+                        <p class="text-[10px] text-zinc-500 mt-1" x-text="lang === 'en' ? 'Permutes stay lengths up to +5 nights to spot cheaper longer stays' : 'Permuta permanenze fino a +5 notti per scovare se conviene stare più a lungo'"></p>
+                    </div>
+
                     <div x-show="query.mode !== 'FLIGHT_ONLY'" x-collapse>
                         <label class="block text-xs font-semibold text-zinc-300 mb-1" x-text="t('rooms')">Camere</label>
                         <input type="number" x-model.number="query.rooms" min="1" max="5" class="w-full input-dark rounded-xl px-2.5 py-2 text-sm text-center font-mono-num">
@@ -736,6 +749,31 @@
                             class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-bold transition-all flex-shrink-0 cursor-pointer shadow-sm">
                         <span x-text="t('applyShift')">Filtra su questa data</span>
                     </button>
+                </div>
+            </template>
+
+            <!-- Suggerimento Arbitraggio Durata Soggiorno (Min-Max Notti) -->
+            <template x-if="durationShiftOpportunity">
+                <div class="mx-4 sm:mx-5 my-2.5 p-3 rounded-xl bg-gradient-to-r from-emerald-950/60 via-teal-950/50 to-zinc-900/60 border border-emerald-500/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-md">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold text-base flex-shrink-0">
+                            ✨
+                        </div>
+                        <div>
+                            <div class="text-xs font-bold text-white flex items-center gap-2">
+                                <span x-text="t('durationShiftTitle')">Opportunità Durata (Arbitraggio Notti Soggiorno)</span>
+                                <span class="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-1.5 py-0.2 rounded font-mono font-bold" x-text="'-€' + durationShiftOpportunity.savings.toFixed(0) + ' (' + durationShiftOpportunity.percent + '%)'"></span>
+                            </div>
+                            <p class="text-[11px] text-zinc-300 mt-0.5">
+                                Con <strong class="text-emerald-400" x-text="durationShiftOpportunity.moreNights + ' ' + t('nights')"></strong> il totale scende da <span class="line-through text-zinc-400" x-text="'€' + durationShiftOpportunity.basePrice.toFixed(0)"></span> a <strong class="text-emerald-300" x-text="'€' + durationShiftOpportunity.bestPrice.toFixed(0)"></strong>! Risparmi <strong class="text-emerald-400" x-text="'€' + durationShiftOpportunity.savings.toFixed(0)"></strong> godendoti <strong class="text-white" x-text="durationShiftOpportunity.extraNights + ' ' + (durationShiftOpportunity.extraNights === 1 ? (lang === 'en' ? 'night' : 'notte') : (lang === 'en' ? 'nights' : 'notti'))"></strong> in più.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 flex-shrink-0">
+                        <span class="text-[10px] uppercase font-bold text-emerald-300 bg-emerald-900/50 px-2.5 py-1 rounded-lg border border-emerald-700/60">
+                            Arbitrage Winner
+                        </span>
+                    </div>
                 </div>
             </template>
 
@@ -1092,6 +1130,7 @@
                     date_from: new Date().toISOString().split('T')[0],
                     date_to: '',
                     nights: 1,
+                    max_nights: null,
                     adults: 1,
                     rooms: 1,
                     direct_flights_only: true,
@@ -1166,8 +1205,132 @@
                             airbnbBenchmarkTitle: 'Confronta appartamenti su Airbnb per le stesse date e ospiti (Costo API 0)',
                             swapTitle: 'Inverti Origine e Destinazione',
                             shiftTitle: 'Suggerimento Shift Date (Arbitraggio Calendario)',
+                            durationShiftTitle: 'Opportunità Durata (Arbitraggio Notti Soggiorno)',
                             applyShift: 'Filtra su questa data',
                             vpnShiftTitle: "Suggerimento Shift VPN per l'Acquisto",
+                            systemActive: 'System Active • Redis AOF 24H',
+                            reset: 'Reset',
+                            history: 'Cronologia',
+                            recentSearches: 'Ricerche Precedenti nel Database',
+                            clearHistory: 'Svuota cronologia',
+                            loadingHistory: 'Caricamento cronologia da Redis...',
+                            noHistory: 'Nessuna ricerca precedente salvata nel database.',
+                            activeMode: 'Modalità Corrente',
+                            allHistory: 'Tutte',
+                            showAllHistory: 'Mostra tutte le ricerche nel database',
+                            noFlightHistory: 'Nessuna ricerca voli salvata nel database per questa modalità.',
+                            noHotelHistory: 'Nessuna ricerca alloggi salvata nel database per questa modalità.',
+                            noSmartHistory: 'Nessuna ricerca smart pairing salvata nel database per questa modalità.',
+                            searchMode: 'Modalità di Ricerca',
+                            flightOnly: 'Solo Voli',
+                            accommodationOnly: 'Solo Alloggi',
+                            smartPairing: 'Smart Pairing (Volo + Hotel)',
+                            vectorsTitle: 'Vettori & Destinazioni',
+                            originLabel: 'Origine',
+                            originHint: 'IATA o City Hub',
+                            originSub: 'Supporta aeroporti multipli separati da virgola',
+                            flightDest: 'Destinazione Volo (IATA)',
+                            mainDest: 'Destinazione Principale',
+                            metroHint: "I codici metro come MIL o LON interrogano tutti gli scali dell'area",
+                            hotelCity: 'Città Alloggio',
+                            matrixTitle: 'Finestra Matrix',
+                            startDate: 'Data Inizio',
+                            fixedDate: 'o data fissa',
+                            endDate: 'Data Fine (Finestra Flessibile)',
+                            optional: 'Opzionale',
+                            activeWindow: 'Finestra attiva:',
+                            permutedDays: 'giorni permutati',
+                            specsTitle: 'Specifiche',
+                            adults: 'Adulti',
+                            nights: 'Notti',
+                            rooms: 'Camere',
+                            maxPrice: 'Max Prezzo Volo (€)',
+                            directFlights: 'Voli Diretti (Anti-Scali)',
+                            antiTransits: 'Neutralizza transiti assurdi',
+                            breakfastIncluded: 'Colazione Inclusa',
+                            starsLabel: 'Classificazione:',
+                            allStars: 'Tutte le stelle',
+                            stars3: '3+ Stelle ★★★',
+                            stars4: '4+ Stelle ★★★★',
+                            stars5: '5 Stelle Premium ★★★★★',
+                            distanceLabel: 'Distanza Centro:',
+                            anyDistance: 'Qualsiasi distanza',
+                            dist1km: '≤ 1 km (Centro Storico)',
+                            dist3km: '≤ 3 km',
+                            dist5km: '≤ 5 km',
+                            dist10km: '≤ 10 km',
+                            bedLabel: 'Letto:',
+                            anyBed: 'Qualsiasi tipo',
+                            bedDouble: 'Matrimoniale',
+                            bedTwin: 'Due Letti Singoli',
+                            bedSingle: 'Singolo',
+                            services: 'Servizi:',
+                            throttlingActive: 'Throttling attivo: 500ms tra richieste anti-429',
+                            executeMatrix: 'EXECUTE MATRIX',
+                            computing: 'COMPUTING VECTORS...',
+                            commError: 'Errore di Comunicazione',
+                            retry: 'Riprova',
+                            outputTitle: 'Execution Output',
+                            resultsCount: 'risultati',
+                            cachedAof: '100% REDIS AOF CACHE',
+                            liveFetch: 'LIVE RAPIDAPI FETCH',
+                            filterLabel: 'Filtra:',
+                            filterAll: 'Tutti',
+                            filterPackages: 'Pacchetti',
+                            filterFlights: 'Voli',
+                            filterHotels: 'Alloggi',
+                            sortLabel: 'Ordina:',
+                            sortPriceAsc: 'Prezzo (Min → Max)',
+                            sortPriceDesc: 'Prezzo (Max → Min)',
+                            sortScoreDesc: 'Miglior Valutazione',
+                            sortDistAsc: 'Più vicino al centro',
+                            colProvider: 'Asset / Provider',
+                            colDetails: 'Dettagli Tratta / Struttura',
+                            colTiming: 'Timing / Soggiorno',
+                            colPrice: 'Valore (EUR)',
+                            colAction: 'Acquisto (0% Markup)',
+                            bestBadge: 'Absolute Best',
+                            bestPkgBadge: 'Absolute Best Package',
+                            voloBtn: 'VOLO (0% OTA)',
+                            hotelBtn: 'HOTEL (BOOKING)',
+                            acquireBtn: 'ACQUIRE',
+                            emptyTitle: 'Nessun risultato trovato per questi parametri',
+                            emptyDesc: 'Prova ad allentare i filtri (es. rimuovi vincolo di distanza o colazione) oppure seleziona una data diversa.',
+                            emptyReset: 'Reimposta filtri ed esegui'
+                        },
+                        en: {
+                            subtitle: 'Deterministic travel comparison & arbitrage engine • 0% OTA Markups',
+                            tripType: 'Trip Type',
+                            oneWay: 'One-Way',
+                            roundTrip: 'Round-Trip',
+                            roundTripHint: 'Return coordinated: Departure Date + Nights stay',
+                            matrixStripTitle: 'Matrix Price Strip by Date (Click to filter)',
+                            matrixStripHotels: 'Accommodation Check-In Matrix (Stay Price - Click to filter)',
+                            showAllDates: 'Show all dates',
+                            depTimeLabel: 'Time Window',
+                            airportLabel: 'Departure Airport',
+                            timeAll: 'All',
+                            timeMorning: 'Morning (06-12)',
+                            timeAfternoon: 'Afternoon (12-18)',
+                            timeEvening: 'Evening (18-24)',
+                            exportCsv: 'Export CSV',
+                            exportCsvTitle: 'Download current results as CSV',
+                            voloAndata: 'OUTBOUND (0% OTA)',
+                            voloRitorno: 'RETURN (0% OTA)',
+                            advancedOptions: 'Advanced Filters & Arbitrage',
+                            vpnOverrideHint: 'Default: AUTO (engine automatically selects best market. Change only to force a specific Point of Sale)',
+                            vpnLabel: 'Purchase Market / VPN',
+                            vpnHint: 'Simulate purchase from foreign Point of Sale to extract resident tariffs or FX discounts',
+                            vpnBadge: 'VPN Required:',
+                            activateVpn: 'Enable VPN',
+                            swapBtn: 'Swap Route',
+                            airbnbBtn: 'Airbnb Benchmark',
+                            airbnbBenchmarkTitle: 'Compare apartments on Airbnb for the same dates and guests (Zero API cost)',
+                            swapTitle: 'Swap Origin and Destination',
+                            shiftTitle: 'Date Shift Suggestion (Calendar Arbitrage)',
+                            durationShiftTitle: 'Stay Duration Opportunity (Stay Length Arbitrage)',
+                            applyShift: 'Filter to this date',
+                            vpnShiftTitle: 'VPN Shift Suggestion for Purchase',
                             systemActive: 'System Active • Redis AOF 24H',
                             reset: 'Reset',
                             history: 'Cronologia',
@@ -1670,6 +1833,59 @@
                     return null;
                 },
 
+                get durationShiftOpportunity() {
+                    if (!this.results || this.results.length === 0) return null;
+                    const dealsByNights = {};
+                    this.results.forEach(d => {
+                        let n = null;
+                        if (d.package_details && d.package_details.nights) {
+                            n = parseInt(d.package_details.nights, 10);
+                        } else {
+                            const m = (d.matrix_context || d.id || '').match(/\b(\d+)N\b/);
+                            if (m) n = parseInt(m[1], 10);
+                        }
+                        if (n && n >= 1) {
+                            if (!dealsByNights[n] || d.price_eur < dealsByNights[n].minPrice) {
+                                dealsByNights[n] = {
+                                    nights: n,
+                                    minPrice: d.price_eur,
+                                    deal: d
+                                };
+                            }
+                        }
+                    });
+
+                    const durations = Object.keys(dealsByNights).map(Number).sort((a, b) => a - b);
+                    if (durations.length <= 1) return null;
+
+                    const baseNights = this.query.nights || durations[0];
+                    const baseEntry = dealsByNights[baseNights];
+                    if (!baseEntry) return null;
+
+                    let bestOpportunity = null;
+                    durations.forEach(n => {
+                        if (n > baseNights) {
+                            const entry = dealsByNights[n];
+                            if (entry.minPrice < baseEntry.minPrice) {
+                                const savings = baseEntry.minPrice - entry.minPrice;
+                                if (!bestOpportunity || savings > bestOpportunity.savings) {
+                                    bestOpportunity = {
+                                        baseNights: baseNights,
+                                        moreNights: n,
+                                        extraNights: n - baseNights,
+                                        basePrice: baseEntry.minPrice,
+                                        bestPrice: entry.minPrice,
+                                        savings: savings,
+                                        percent: Math.round((savings / baseEntry.minPrice) * 100),
+                                        deal: entry.deal
+                                    };
+                                }
+                            }
+                        }
+                    });
+                    return bestOpportunity;
+                },
+
                 get activeVpnSuggestion() {
                     if (!this.results || this.results.length === 0) return null;
                     const best = this.results.find(d => d.is_best) || this.results[0];
@@ -1719,6 +1935,7 @@
                         date_from: this.todayDate,
                         date_to: '',
                         nights: 1,
+                        max_nights: null,
                         adults: 1,
                         rooms: 1,
                         direct_flights_only: true,

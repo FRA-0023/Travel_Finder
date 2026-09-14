@@ -16,6 +16,7 @@ def get_query_signature(q: dict | SearchQuery) -> str:
     d_from = data.get("date_from") or ""
     d_to = data.get("date_to") or ""
     nights = data.get("nights") or 1
+    max_nights = data.get("max_nights") or nights
     adults = data.get("adults") or 1
     rooms = data.get("rooms") or 1
     direct = 1 if data.get("direct_flights_only", True) else 0
@@ -26,7 +27,7 @@ def get_query_signature(q: dict | SearchQuery) -> str:
     bed = (data.get("bed_type") or "").lower()
     fac_list = data.get("facilities") or []
     fac = "-".join(sorted([f.lower().strip() for f in fac_list]))
-    return f"{m}:{tt}:{orig}:{dest}:{city}:{d_from}:{d_to}:N{nights}:A{adults}:R{rooms}:D{direct}:S{stars}:P{max_p}:DK{max_d}:BF{bf}:BT{bed}:F{fac}"
+    return f"{m}:{tt}:{orig}:{dest}:{city}:{d_from}:{d_to}:N{nights}-{max_nights}:A{adults}:R{rooms}:D{direct}:S{stars}:P{max_p}:DK{max_d}:BF{bf}:BT{bed}:F{fac}"
 
 def record_search_history(redis_client, query: SearchQuery, deals: list, max_items: int = 50):
     try:

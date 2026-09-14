@@ -11,6 +11,7 @@ class SearchQuery(BaseModel):
     date_from: str
     date_to: Optional[str] = None
     nights: int = 1
+    max_nights: Optional[int] = None
     adults: int = 1
     # Filtri Hotel
     min_stars: Optional[int] = None
@@ -42,6 +43,14 @@ class SearchQuery(BaseModel):
             
             if d_to < d_from:
                 raise ValueError("date_to cannot be earlier than date_from")
+
+        # Validate max_nights
+        if self.max_nights is not None:
+            if self.max_nights < self.nights:
+                self.max_nights = self.nights
+            if self.max_nights - self.nights > 5:
+                self.max_nights = self.nights + 5
+
         return self
 
 class TravelDeal(BaseModel):

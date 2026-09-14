@@ -457,3 +457,96 @@ def test_geo_arbitrage_vpn_selection():
                 assert len(deals_dest) > 0
                 assert deals_dest[0]["required_vpn_country"] == "US"
     run_async(_test_api())
+
+def test_multi_night_expansion_and_pairing():
+    from app.services.matrix import expand_atomic_queries, generate_combined_packages
+
+    # 1. Test Atomic Query Expansion with max_nights
+    q_flex = SearchQuery(
+        mode="COMBINED",
+        origin="BGY",
+        destination="CRL",
+        hotel_city="Brussels",
+        date_from="2026-11-20",
+        nights=2,
+        max_nights=4,
+        adults=1
+    )
+    expanded = expand_atomic_queries(q_flex)
+    assert len(expanded) == 3
+    nights_present = [eq.nights for eq in expanded]
+    assert nights_present == [2, 3, 4]
+
+    # 2. Test Package Pairing with Multi-night Stays
+    rt_flight_2n = TravelDeal(
+        id="RT_2N",
+        provider="Direct Carriers A/R (0% Markup)",
+        deal_type="flight",
+        trip_type="round_trip",
+        matrix_context="2026-11-20 ➔ 2026-11-22 (2N A/R)",
+        price_eur=100.0,
+        deep_link="https://ryanair.com/2n",
+        package_details={"nights": 2}
+    )
+    rt_flight_3n = TravelDeal(
+        id="RT_3N",
+        provider="Direct Carriers A/R (0% Markup)",
+        deal_type="flight",
+        trip_type="round_trip",
+        matrix_context="2026-11-20 ➔ 2026-11-23 (3N A/R)",
+        price_eur=70.0,  # Cheaper flight for 3 nights (arbitrage opportunity!)
+        deep_link="https://ryanair.com/3n",
+        package_details={"nights": 3}
+    )
+    hotel_2n = TravelDeal(
+        id="BKG_101_2026-11-20_2N",
+        provider="Booking.com Hotels",
+        accommodation_name="Brussels City Hotel",
+        deal_type="accommodation",
+        matrix_context="2026-11-20 to 2026-11-22 | Brussels (2N)",
+        price_eur=150.0,
+        deep_link="https://booking.com/2n"
+    )
+    hotel_3n = TravelDeal(
+        id="BKG_101_2026-11-20_3N",
+        provider="Booking.com Hotels",
+        accommodation_name="Brussels City Hotel",
+        deal_type="accommodation",
+        matrix_context="2026-11-20 to 2026-11-23 | Brussels (3N)",
+        price_eur=160.0,
+        deep_link="https://booking.com/3n"
+    )
+
+    deals = [rt_flight_2n, rt_flight_3n, hotel_2n, hotel_3n]
+    packages = generate_combined_packages(deals, q_flex)
+
+    # Must pair 2N flight with 2N hotel, and 3N flight with 3N hotel (no mismatched pairings)
+    assert len(packages) == 2
+    pkg_2n = next(p for p in packages if p.package_details["nights"] == 2)
+    pkg_3n = next(p for p in packages if p.package_details["nights"] == 3)
+
+    assert pkg_2n.price_eur == 250.0  # 100 + 150
+    assert pkg_3n.price_eur == 230.0  # 70 + 160 (cheaper total stay despite 1 more night!)
+    assert "(3N)" in pkg_3n.matrix_context
+
+def test_search_api_with_flexible_stay_duration():
+    from unittest.mock import patch
+    async def _test():
+        with patch("app.adapters.flights.settings.rapidapi_key", ""), \
+             patch("app.adapters.accommodations.settings.rapidapi_key", ""):
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+                payload = {
+                    "mode": "FLIGHT_ONLY",
+                    "origin": "BGY",
+                    "destination": "CRL",
+                    "date_from": "2026-11-20",
+                    "trip_type": "ROUND_TRIP",
+                    "nights": 1,
+                    "max_nights": 3
+                }
+                res = await client.post("/api/v1/search/?save_history=false&force_live=true", json=payload)
+                assert res.status_code == 200
+                data = res.json()
+                assert "deals" in data
+    run_async(_test())
+
