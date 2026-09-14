@@ -1,8 +1,10 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 from typing import List, Optional
+from datetime import datetime
 
 class SearchQuery(BaseModel):
     mode: str  # FLIGHT_ONLY, ACCOMMODATION_ONLY, COMBINED
+    trip_type: str = "ONEWAY"  # ONEWAY, ROUND_TRIP
     origin: Optional[str] = ""
     destination: Optional[str] = ""
     hotel_city: Optional[str] = None
@@ -21,6 +23,26 @@ class SearchQuery(BaseModel):
     rooms: Optional[int] = 1
     direct_flights_only: bool = True
 
+    @model_validator(mode="after")
+    def validate_dates(self):
+        # Validate date_from format
+        if self.date_from:
+            try:
+                d_from = datetime.strptime(self.date_from.strip(), "%Y-%m-%d")
+            except ValueError:
+                raise ValueError("date_from must follow YYYY-MM-DD format")
+        
+        # Validate date_to format and relationship with date_from
+        if self.date_to:
+            try:
+                d_to = datetime.strptime(self.date_to.strip(), "%Y-%m-%d")
+            except ValueError:
+                raise ValueError("date_to must follow YYYY-MM-DD format")
+            
+            if d_to < d_from:
+                raise ValueError("date_to cannot be earlier than date_from")
+        return self
+
 class TravelDeal(BaseModel):
     id: str
     provider: str
@@ -33,8 +55,17 @@ class TravelDeal(BaseModel):
     accommodation_name: Optional[str] = None
     deep_link: str
     deal_type: str = "single"  # single, flight, accommodation, package
+    trip_type: str = "single"  # single, oneway, round_trip, package
     distance_to_center_km: Optional[float] = None
     stars: Optional[float] = None
     has_breakfast: Optional[bool] = None
     review_score: Optional[float] = None
     package_details: Optional[dict] = None
+    # Return flight fields for Round-Trip
+    return_flight_number: Optional[str] = None
+    return_departure_time: Optional[str] = None
+    return_deep_link: Optional[str] = None
+    return_sub_provider: Optional[str] = None
+    return_origin: Optional[str] = None
+    return_destination: Optional[str] = None
+

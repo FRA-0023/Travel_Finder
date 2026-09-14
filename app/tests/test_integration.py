@@ -265,3 +265,124 @@ def test_history_deduplication_and_mode_filtering():
     run_async(_test())
 
 
+
+
+def test_pydantic_date_range_validation():
+    async def _test():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            # 1. date_to earlier than date_from must return 422
+            payload_invalid = {
+                "mode": "FLIGHT_ONLY",
+                "origin": "MXP",
+                "destination": "JFK",
+                "date_from": "2026-10-20",
+                "date_to": "2026-10-15"
+            }
+            res_inv = await client.post("/api/v1/search/", json=payload_invalid)
+            assert res_inv.status_code == 422
+            assert "date_to" in str(res_inv.json())
+
+            # 2. date_to >= date_from must return 200
+            payload_valid = {
+                "mode": "FLIGHT_ONLY",
+                "origin": "MXP",
+                "destination": "JFK",
+                "date_from": "2026-10-15",
+                "date_to": "2026-10-16"
+            }
+            res_val = await client.post("/api/v1/search/", json=payload_valid)
+            assert res_val.status_code == 200
+    run_async(_test())
+
+def test_quota_endpoint_and_increment():
+    async def _test():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            res = await client.get("/api/v1/quota/")
+            assert res.status_code == 200
+            data = res.json()
+            assert "used" in data
+            assert "limit" in data
+            assert data["limit"] == 530
+            assert "remaining" in data
+            assert data["used"] >= 230
+            assert data["remaining"] == max(0, 530 - data["used"])
+    run_async(_test())
+
+def test_round_trip_flight_pairing():
+    from app.services.matrix import pair_round_trip_flights
+
+    query = SearchQuery(
+        mode="FLIGHT_ONLY",
+        trip_type="ROUND_TRIP",
+        origin="CRL",
+        destination="BGY",
+        date_from="2026-10-15",
+        nights=2,
+        adults=1
+    )
+
+    outbound = [
+        TravelDeal(
+            id="OUT_1",
+            provider="Direct Carrier (0% Markup)",
+            sub_provider="Ryanair",
+            deal_type="flight",
+            matrix_context="2026-10-15 | CRL -> BGY",
+            price_eur=30.0,
+            flight_number="FR4474",
+            departure_time="08:30",
+            deep_link="https://ryanair.com/out"
+        )
+    ]
+
+    inbound = [
+        TravelDeal(
+            id="RET_1",
+            provider="Direct Carrier (0% Markup)",
+            sub_provider="Ryanair",
+            deal_type="flight",
+            matrix_context="2026-10-17 | BGY -> CRL",
+            price_eur=35.0,
+            flight_number="FR4475",
+            departure_time="20:15",
+            deep_link="https://ryanair.com/ret"
+        )
+    ]
+
+    paired = pair_round_trip_flights(outbound, inbound, query)
+    assert len(paired) == 1
+    rt = paired[0]
+    assert rt.trip_type == "round_trip"
+    assert rt.price_eur == 65.0
+    assert "RT_OUT_1_RET_1" in rt.id
+    assert rt.return_flight_number == "Ritorno: FR4475"
+    assert rt.return_deep_link == "https://ryanair.com/ret"
+    assert rt.package_details["total_price"] == 65.0
+
+def test_metro_hub_deep_link_sanitization():
+    from app.adapters.flights import build_direct_airline_link
+
+    # 1. Ryanair with MIL metro code should map to BGY
+    ryanair_link = build_direct_airline_link("Ryanair", "MIL", "CRL", "2026-10-15", 1)
+    assert "originIata=BGY" in ryanair_link or "google.com/travel/flights" in ryanair_link
+    assert "originIata=MIL" not in ryanair_link
+
+    # 2. EasyJet with MIL should map to MXP
+    easyjet_link = build_direct_airline_link("EasyJet", "MIL", "AMS", "2026-10-15", 1)
+    assert "origin=MXP" in easyjet_link or "google.com/travel/flights" in easyjet_link
+    assert "origin=MIL" not in easyjet_link
+
+def test_location_service_redis_caching():
+    async def _test():
+        from app.services.locations import resolve_booking_location
+        from app.main import redis_client
+        import json
+
+        # Pre-seed Redis cache
+        cache_key = "travel:location_cache:paris"
+        redis_client.set(cache_key, json.dumps({"dest_id": "-1456928", "dest_type": "city"}))
+
+        dest_id, dest_type = await resolve_booking_location("Paris", None, {}, "fake_host", redis_client)
+        assert dest_id == "-1456928"
+        assert dest_type == "city"
+    run_async(_test())

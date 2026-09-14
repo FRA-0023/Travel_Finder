@@ -1,14 +1,35 @@
 from app.models import SearchQuery, TravelDeal
 from app.config import settings
+from app.services.quota import increment_quota
+from datetime import datetime, timedelta
 import asyncio
 from curl_cffi.requests import AsyncSession
 
+KNOWN_METRO_CODES = {"MIL", "ROM", "LON", "PAR", "NYC", "BER", "WAS", "CHI", "TYO", "STO", "MOW", "RIO", "SAO", "BUE"}
+
+CARRIER_METRO_HUBS = {
+    "ryanair": {"MIL": "BGY", "ROM": "CIA", "LON": "STN", "PAR": "BVA"},
+    "easyjet": {"MIL": "MXP", "ROM": "FCO", "LON": "LGW", "PAR": "CDG"},
+    "wizz":    {"MIL": "MXP", "ROM": "FCO", "LON": "LTN", "PAR": "ORY"}
+}
+
+def sanitize_iata(code: str, airline_key: str) -> tuple[str, bool]:
+    clean = code.replace(".AIRPORT", "").replace(".CITY", "").strip().upper()
+    is_metro = clean in KNOWN_METRO_CODES
+    if is_metro and airline_key in CARRIER_METRO_HUBS:
+        mapped = CARRIER_METRO_HUBS[airline_key].get(clean)
+        if mapped:
+            return mapped, False
+    return clean, is_metro
+
 def build_direct_airline_link(airline: str, origin: str, destination: str, date: str, adults: int) -> str:
-    o_clean = origin.replace(".AIRPORT", "").replace(".CITY", "").strip().upper()
-    d_clean = destination.replace(".AIRPORT", "").replace(".CITY", "").strip().upper()
     air_low = (airline or "").lower()
     
     if "ryanair" in air_low:
+        o_clean, o_metro = sanitize_iata(origin, "ryanair")
+        d_clean, d_metro = sanitize_iata(destination, "ryanair")
+        if o_metro or d_metro:
+            return f"https://www.google.com/travel/flights?q=Flights%20from%20{o_clean}%20to%20{d_clean}%20on%20{date}%20oneway"
         return (
             f"https://www.ryanair.com/it/it/trip/flights/select?"
             f"originIata={o_clean}&destinationIata={d_clean}&dateOut={date}&adults={adults}"
@@ -17,19 +38,30 @@ def build_direct_airline_link(airline: str, origin: str, destination: str, date:
             f"&tpIsConnectedFlight=false&tpIsReturn=false"
         )
     elif "easyjet" in air_low:
+        o_clean, o_metro = sanitize_iata(origin, "easyjet")
+        d_clean, d_metro = sanitize_iata(destination, "easyjet")
+        if o_metro or d_metro:
+            return f"https://www.google.com/travel/flights?q=Flights%20from%20{o_clean}%20to%20{d_clean}%20on%20{date}%20oneway"
         return f"https://www.easyjet.com/it/buy/flights?origin={o_clean}&destination={d_clean}&outboundDate={date}&adults={adults}"
     elif "wizz" in air_low:
+        o_clean, o_metro = sanitize_iata(origin, "wizz")
+        d_clean, d_metro = sanitize_iata(destination, "wizz")
+        if o_metro or d_metro:
+            return f"https://www.google.com/travel/flights?q=Flights%20from%20{o_clean}%20to%20{d_clean}%20on%20{date}%20oneway"
         return f"https://wizzair.com/it-it/booking/select-flight/{o_clean}/{d_clean}/{date}/null/{adults}/0/0/null"
     elif "emirates" in air_low:
+        o_clean = origin.replace(".AIRPORT", "").replace(".CITY", "").strip().upper()
+        d_clean = destination.replace(".AIRPORT", "").replace(".CITY", "").strip().upper()
         return f"https://www.emirates.com/it/italian/book/?from={o_clean}&to={d_clean}&departureDate={date}"
     else:
-        # Per tutti gli altri vettori: Google Flights diretto senza markup OTA
+        o_clean = origin.replace(".AIRPORT", "").replace(".CITY", "").strip().upper()
+        d_clean = destination.replace(".AIRPORT", "").replace(".CITY", "").strip().upper()
         return f"https://www.google.com/travel/flights?q=Flights%20from%20{o_clean}%20to%20{d_clean}%20on%20{date}%20oneway"
 
-KNOWN_METRO_CODES = {"MIL", "ROM", "LON", "PAR", "NYC", "BER", "WAS", "CHI", "TYO", "STO", "MOW", "RIO", "SAO", "BUE"}
-
 def format_location_code(raw_code: str) -> str:
-    c = raw_code.strip().upper()
+    c = (raw_code or "").strip().upper()
+    if not c:
+        return ""
     if "." in c:
         return c
     if c in KNOWN_METRO_CODES:
@@ -37,12 +69,28 @@ def format_location_code(raw_code: str) -> str:
     return f"{c}.AIRPORT"
 
 class FlightAdapter:
-    async def fetch_skyscanner(self, query: SearchQuery) -> list[TravelDeal]:
+    async def _fetch_single_leg(
+        self,
+        origin: str,
+        destination: str,
+        date_from: str,
+        query: SearchQuery,
+        redis_client=None
+    ) -> list[TravelDeal]:
         if not settings.rapidapi_key:
-            await asyncio.sleep(0.4)
+            await asyncio.sleep(0.1)
+            o_clean = origin.replace(".AIRPORT", "").replace(".CITY", "")
+            d_clean = destination.replace(".AIRPORT", "").replace(".CITY", "")
             return [TravelDeal(
-                id="SKY_F_1", provider="Skyscanner (Mock)", deal_type="flight", price_eur=45.50,
-                flight_number="FR1234", deep_link="https://skyscanner.net/..."
+                id=f"MOCK_{date_from}_{o_clean}_{d_clean}_1",
+                provider="Direct Carrier (0% Markup)",
+                sub_provider="Ryanair",
+                deal_type="flight",
+                matrix_context=f"{date_from} | {o_clean} -> {d_clean}",
+                price_eur=45.50,
+                flight_number="Ryanair FR1234",
+                departure_time="09:15",
+                deep_link=build_direct_airline_link("Ryanair", o_clean, d_clean, date_from, query.adults)
             )]
 
         headers = {
@@ -54,13 +102,13 @@ class FlightAdapter:
             async with AsyncSession(impersonate="chrome110") as session:
                 url = f"https://{settings.rapidapi_booking_host}/v1/flights/search"
                 
-                origin = format_location_code(query.origin)
-                destination = format_location_code(query.destination)
+                from_code = format_location_code(origin)
+                to_code = format_location_code(destination)
 
                 search_params = {
-                    "depart_date": query.date_from,
-                    "from_code": origin,
-                    "to_code": destination,
+                    "depart_date": date_from,
+                    "from_code": from_code,
+                    "to_code": to_code,
                     "locale": "en-gb",
                     "page_number": "0",
                     "currency": "EUR",
@@ -72,8 +120,11 @@ class FlightAdapter:
                 
                 response = await session.get(url, params=search_params, headers=headers)
                 response.raise_for_status()
+
+                if redis_client:
+                    increment_quota(redis_client, 1)
+
                 data = response.json()
-                
                 deals = []
                 for offer in data.get("flightOffers", [])[:15]:
                     try:
@@ -87,7 +138,6 @@ class FlightAdapter:
                         legs = seg.get("legs", [{}])
                         leg = legs[0] if legs else {}
                         
-                        # Filtro Anti-Scali: se l'utente vuole voli diretti, scarta chi ha più tratte (es. scali a Dubai)
                         if getattr(query, "direct_flights_only", True) and len(legs) > 1:
                             continue
                         
@@ -96,20 +146,18 @@ class FlightAdapter:
                         flight_num = leg.get("flightInfo", {}).get("flightNumber", f"FLIGHT-{str(offer.get('token'))[:5]}")
                         depart_time = leg.get("departureTime", "")[:16].split("T")[-1] if "T" in leg.get("departureTime", "") else ""
                         
-                        # Rileva aeroporti effettivi di decollo e atterraggio (fondamentale per codici metro come MIL o LON)
                         actual_dep = leg.get("departureAirport", {}).get("code") or origin.replace(".AIRPORT", "").replace(".CITY", "")
                         actual_arr = leg.get("arrivalAirport", {}).get("code") or destination.replace(".AIRPORT", "").replace(".CITY", "")
                         
-                        # Link diretto al sito del vettore (0% commissioni Booking) usando gli aeroporti fisici
-                        direct_link = build_direct_airline_link(airline, actual_dep, actual_arr, query.date_from, query.adults)
-                            
-                        ctx = f"{query.date_from} | {actual_dep} -> {actual_arr}"
+                        direct_link = build_direct_airline_link(airline, actual_dep, actual_arr, date_from, query.adults)
+                        ctx = f"{date_from} | {actual_dep} -> {actual_arr}"
                         
                         deals.append(TravelDeal(
-                            id=offer.get("token", f"{query.date_from}_{actual_dep}_{actual_arr}_{flight_num}"),
+                            id=offer.get("token", f"{date_from}_{actual_dep}_{actual_arr}_{flight_num}"),
                             provider="Direct Carrier (0% Markup)",
                             sub_provider=airline,
                             deal_type="flight",
+                            trip_type="oneway",
                             matrix_context=ctx,
                             price_eur=float(price),
                             flight_number=f"{airline} {flight_num}",
@@ -123,10 +171,32 @@ class FlightAdapter:
             print(f"Booking Flights API Error: {e}")
             return []
 
-    async def fetch_google_flights(self, query: SearchQuery) -> list[TravelDeal]:
-        async with AsyncSession(impersonate="chrome110") as session:
-            await asyncio.sleep(0.5)
-            return [TravelDeal(
-                id="GF_F_1", provider="Google Flights", price_eur=39.99,
-                flight_number="FR1234", deep_link="https://google.com/flights/..."
-            )]
+    async def fetch_skyscanner(self, query: SearchQuery, redis_client=None) -> list[TravelDeal]:
+        outbound_deals = await self._fetch_single_leg(
+            query.origin,
+            query.destination,
+            query.date_from,
+            query,
+            redis_client=redis_client
+        )
+
+        if getattr(query, "trip_type", "ONEWAY") == "ROUND_TRIP":
+            try:
+                start_dt = datetime.strptime(query.date_from, "%Y-%m-%d")
+                ret_dt = start_dt + timedelta(days=query.nights)
+                ret_date = ret_dt.strftime("%Y-%m-%d")
+            except Exception:
+                ret_date = query.date_from
+
+            return_deals = await self._fetch_single_leg(
+                query.destination,
+                query.origin,
+                ret_date,
+                query,
+                redis_client=redis_client
+            )
+            
+            from app.services.matrix import pair_round_trip_flights
+            return pair_round_trip_flights(outbound_deals, return_deals, query)
+        
+        return outbound_deals

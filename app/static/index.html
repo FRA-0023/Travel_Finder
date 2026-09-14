@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Travel Matrix Engine</title>
+    <!-- Custom Travel Finder SVG Favicon -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231e3a8a'/><path d='M16 4l2.5 8.5H27l-7 5 2.5 8.5-6.5-5-6.5 5 2.5-8.5-7-5h8.5z' fill='%2360a5fa'/></svg>">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Alpine.js -->
@@ -137,6 +139,15 @@
                 <div class="flex items-center space-x-2 text-[11px] font-mono text-emerald-400 bg-emerald-950/40 px-3 py-1.5 rounded-full border border-emerald-800/40 shadow-sm">
                     <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                     <span x-text="t('systemActive')">System Active • Redis AOF 24H</span>
+                </div>
+
+                <!-- RapidAPI Quota Live Shield Badge -->
+                <div class="flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono font-medium border transition-all"
+                     :class="quota.remaining < 50 ? 'bg-red-500/10 text-red-400 border-red-500/40' : (quota.remaining < 150 ? 'bg-amber-500/10 text-amber-400 border-amber-500/40' : 'bg-blue-500/10 text-blue-400 border-blue-500/30')"
+                     :title="lang === 'it' ? `Budget RapidAPI: ${quota.used} usate su ${quota.limit} mensili (${quota.remaining} rimaste)` : `RapidAPI Budget: ${quota.used} used of ${quota.limit} monthly (${quota.remaining} remaining)`">
+                    <span class="w-1.5 h-1.5 rounded-full"
+                          :class="quota.remaining < 50 ? 'bg-red-400 animate-ping' : (quota.remaining < 150 ? 'bg-amber-400 animate-pulse' : 'bg-blue-400')"></span>
+                    <span x-text="`Quota API: ${quota.used}/${quota.limit} (${quota.remaining} ${lang === 'it' ? 'rimaste' : 'left'})`"></span>
                 </div>
 
                 <!-- Language Toggle (IT | EN) -->
@@ -323,6 +334,27 @@
                         </div>
                         <input type="text" x-model="query.hotel_city" class="w-full input-dark rounded-xl px-3.5 py-2 text-sm placeholder:normal-case" placeholder="es. Bergamo, Milano">
                     </div>
+                    <!-- Trip Type (Solo Andata vs Andata e Ritorno) -->
+                    <div x-show="query.mode !== 'ACCOMMODATION_ONLY'" x-collapse class="pt-1">
+                        <label class="block text-xs font-semibold text-zinc-300 mb-1" x-text="t('tripType')">Tipo di Viaggio</label>
+                        <div class="grid grid-cols-2 gap-1.5 bg-zinc-950/70 p-1 rounded-xl border border-zinc-800">
+                            <button type="button" @click="query.trip_type = 'ONEWAY'"
+                                    :class="query.trip_type === 'ONEWAY' ? 'bg-zinc-800 text-white shadow font-bold' : 'text-zinc-400 hover:text-zinc-200'"
+                                    class="py-1.5 px-2 rounded-lg text-xs transition-all text-center">
+                                <span x-text="t('oneWay')">Solo Andata</span>
+                            </button>
+                            <button type="button" @click="query.trip_type = 'ROUND_TRIP'"
+                                    :class="query.trip_type === 'ROUND_TRIP' ? 'bg-blue-600 text-white shadow font-bold' : 'text-zinc-400 hover:text-zinc-200'"
+                                    class="py-1.5 px-2 rounded-lg text-xs transition-all text-center flex items-center justify-center gap-1">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+                                <span x-text="t('roundTrip')">Andata e Ritorno</span>
+                            </button>
+                        </div>
+                        <p x-show="query.trip_type === 'ROUND_TRIP'" class="text-[10px] text-blue-400/90 mt-1 flex items-center gap-1">
+                            <span class="w-1 h-1 rounded-full bg-blue-400"></span>
+                            <span x-text="t('roundTripHint')">Ritorno calcolato: Data Partenza + Notti di soggiorno</span>
+                        </p>
+                    </div>
                 </div>
 
                 <!-- Column 2: Timeline & Matrix Window -->
@@ -464,7 +496,7 @@
                     <span class="w-2 h-2 rounded-full bg-blue-400"></span>
                     <span x-text="t('throttlingActive')">Throttling attivo: 500ms tra richieste anti-429</span>
                 </div>
-                <button @click="executeSearch" :disabled="loading" 
+                <button @click="executeSearch()" :disabled="loading" 
                         class="w-full sm:w-auto glow-button text-white px-8 py-3 rounded-xl font-bold text-sm tracking-wide flex items-center justify-center space-x-2.5 disabled:opacity-60 disabled:cursor-not-allowed">
                     <span x-show="!loading" class="flex items-center gap-2">
                         <svg class="w-4 h-4 text-blue-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
@@ -578,7 +610,67 @@
             </div>
             
             <!-- Desktop High-Density Table (Hidden on small screens) -->
-            <div class="hidden lg:block overflow-x-auto">
+                        <!-- Matrix Price Strip (Visual Day-by-Day Arbitrage) -->
+            <div x-show="matrixPriceDays.length > 1" class="px-4 sm:px-5 py-3 border-b border-zinc-800/60 bg-zinc-950/40">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                        <span x-text="t('matrixStripTitle')">Matrice Prezzi per Data (Click per filtrare)</span>
+                    </div>
+                    <button x-show="selectedDateFilter" @click="selectedDateFilter = null" class="text-[11px] text-blue-400 hover:text-blue-300 hover:underline cursor-pointer">
+                        <span x-text="t('showAllDates')">Mostra tutte le date</span>
+                    </button>
+                </div>
+                <div class="flex items-center gap-2 overflow-x-auto pb-1.5 scrollbar-thin">
+                    <template x-for="day in matrixPriceDays" :key="day.date">
+                        <button type="button" @click="selectedDateFilter = (selectedDateFilter === day.date ? null : day.date)"
+                                :class="selectedDateFilter === day.date ? 'bg-blue-600/30 border-blue-500 shadow-[0_0_12px_rgba(59,130,246,0.35)]' : (day.is_best ? 'bg-amber-500/10 border-amber-500/50 hover:border-amber-400' : 'bg-zinc-900/80 border-zinc-800 hover:border-zinc-700')"
+                                class="flex-shrink-0 px-3 py-2 rounded-xl border transition-all text-left cursor-pointer group">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[10px] font-semibold uppercase text-zinc-400" x-text="day.dayOfWeek"></span>
+                                <span x-show="day.is_best" class="text-[9px] font-extrabold bg-amber-500/20 text-amber-400 px-1 py-0.2 rounded border border-amber-500/40">BEST</span>
+                            </div>
+                            <div class="text-xs font-bold text-zinc-200 mt-0.5" x-text="day.formattedDate"></div>
+                            <div class="text-sm font-bold font-mono-num mt-1" :class="day.is_best ? 'text-amber-400' : 'text-blue-400'" x-text="'€' + day.minPrice.toFixed(0)"></div>
+                        </button>
+                    </template>
+                </div>
+            </div>
+
+            <!-- Client-Side Quick Filters (Time Window, Airport, and CSV Export) -->
+            <div class="px-4 sm:px-5 py-2.5 border-b border-zinc-800/40 bg-zinc-950/20 flex flex-wrap items-center gap-4 text-xs">
+                <!-- Time Window Filter -->
+                <div class="flex items-center gap-1.5">
+                    <span class="text-zinc-500 font-semibold" x-text="t('depTimeLabel') + ':'">Orario:</span>
+                    <div class="flex items-center gap-1 bg-zinc-900 p-0.5 rounded-lg border border-zinc-800">
+                        <button type="button" @click="filterTimeSlot = 'ALL'" :class="filterTimeSlot === 'ALL' ? 'bg-zinc-700 text-white font-bold' : 'text-zinc-400 hover:text-zinc-200'" class="px-2 py-0.5 rounded transition-all text-[11px]" x-text="t('timeAll')">Tutti</button>
+                        <button type="button" @click="filterTimeSlot = 'MORNING'" :class="filterTimeSlot === 'MORNING' ? 'bg-blue-600 text-white font-bold' : 'text-zinc-400 hover:text-zinc-200'" class="px-2 py-0.5 rounded transition-all text-[11px]" x-text="t('timeMorning')">Mattina (06-12)</button>
+                        <button type="button" @click="filterTimeSlot = 'AFTERNOON'" :class="filterTimeSlot === 'AFTERNOON' ? 'bg-blue-600 text-white font-bold' : 'text-zinc-400 hover:text-zinc-200'" class="px-2 py-0.5 rounded transition-all text-[11px]" x-text="t('timeAfternoon')">Pomeriggio (12-18)</button>
+                        <button type="button" @click="filterTimeSlot = 'EVENING'" :class="filterTimeSlot === 'EVENING' ? 'bg-blue-600 text-white font-bold' : 'text-zinc-400 hover:text-zinc-200'" class="px-2 py-0.5 rounded transition-all text-[11px]" x-text="t('timeEvening')">Sera (18-24)</button>
+                    </div>
+                </div>
+
+                <!-- Departure Airport Filter (shown if > 1 airport detected in results) -->
+                <div x-show="availableAirports.length > 1" class="flex items-center gap-1.5">
+                    <span class="text-zinc-500 font-semibold" x-text="t('airportLabel') + ':'">Scalo:</span>
+                    <div class="flex items-center gap-1 bg-zinc-900 p-0.5 rounded-lg border border-zinc-800">
+                        <button type="button" @click="filterAirport = 'ALL'" :class="filterAirport === 'ALL' ? 'bg-zinc-700 text-white font-bold' : 'text-zinc-400 hover:text-zinc-200'" class="px-2 py-0.5 rounded transition-all text-[11px]" x-text="t('timeAll')">Tutti</button>
+                        <template x-for="apt in availableAirports" :key="apt">
+                            <button type="button" @click="filterAirport = apt" :class="filterAirport === apt ? 'bg-blue-600 text-white font-bold' : 'text-zinc-400 hover:text-zinc-200'" class="px-2 py-0.5 rounded transition-all text-[11px]" x-text="apt"></button>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- Discreet CSV Export Button -->
+                <div class="ml-auto">
+                    <button type="button" @click="exportCSV()" class="flex items-center gap-1.5 px-2.5 py-1 text-[11px] text-zinc-400 hover:text-zinc-200 bg-zinc-900 hover:bg-zinc-800 rounded-lg border border-zinc-800 transition-colors cursor-pointer" :title="t('exportCsvTitle')">
+                        <svg class="w-3.5 h-3.5 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                        <span x-text="t('exportCsv')">Esporta CSV</span>
+                    </button>
+                </div>
+            </div>
+
+<div class="hidden lg:block overflow-x-auto">
                 <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="bg-zinc-950/80 text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800/80">
@@ -635,8 +727,15 @@
                                                class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-[11px] font-bold text-blue-200 bg-blue-900/40 hover:bg-blue-800/70 rounded-lg transition-all border border-blue-700/60 hover:border-blue-500 shadow-sm"
                                                :aria-label="t('voloBtn')">
                                                 <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
-                                                <span x-text="t('voloBtn')">VOLO (0% OTA)</span>
+                                                <span x-text="deal.package_details.is_round_trip ? (t('voloAndata') || 'ANDATA') : t('voloBtn')">VOLO (0% OTA)</span>
                                             </a>
+                                            <template x-if="deal.package_details.return_flight_link">
+                                                <a :href="deal.package_details.return_flight_link" target="_blank"
+                                                   class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-[11px] font-bold text-indigo-200 bg-indigo-900/40 hover:bg-indigo-800/70 rounded-lg transition-all border border-indigo-700/60 hover:border-indigo-500 shadow-sm">
+                                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+                                                    <span x-text="t('voloRitorno') || 'RITORNO'">RITORNO (0% OTA)</span>
+                                                </a>
+                                            </template>
                                             <a :href="deal.package_details.hotel_link" target="_blank"
                                                class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-[11px] font-bold text-emerald-200 bg-emerald-900/40 hover:bg-emerald-800/70 rounded-lg transition-all border border-emerald-700/60 hover:border-emerald-500 shadow-sm"
                                                :aria-label="t('hotelBtn')">
@@ -646,11 +745,17 @@
                                         </div>
                                     </template>
                                     <template x-if="deal.deal_type !== 'package'">
-                                        <a :href="deal.deep_link" target="_blank" class="inline-flex items-center justify-center px-4 py-2 text-xs font-bold text-zinc-200 bg-zinc-800 hover:bg-zinc-700 hover:text-white rounded-lg transition-all border border-zinc-700 hover:border-zinc-500"
-                                           :class="deal.is_best ? 'bg-amber-600/20 border-amber-500/50 hover:bg-amber-600/40 hover:border-amber-400 text-amber-200' : ''"
-                                           x-text="t('acquireBtn')">
-                                            ACQUIRE
-                                        </a>
+                                        <div class="flex flex-col gap-1.5 min-w-[130px]">
+                                            <a :href="deal.deep_link" target="_blank" class="inline-flex items-center justify-center px-4 py-2 text-xs font-bold text-zinc-200 bg-zinc-800 hover:bg-zinc-700 hover:text-white rounded-lg transition-all border border-zinc-700 hover:border-zinc-500"
+                                               :class="deal.is_best ? 'bg-amber-600/20 border-amber-500/50 hover:bg-amber-600/40 hover:border-amber-400 text-amber-200' : ''">
+                                                <span x-text="deal.trip_type === 'round_trip' ? (t('voloAndata') || 'ANDATA (0% OTA)') : t('acquireBtn')">ACQUIRE</span>
+                                            </a>
+                                            <template x-if="deal.trip_type === 'round_trip' && deal.return_deep_link">
+                                                <a :href="deal.return_deep_link" target="_blank" class="inline-flex items-center justify-center px-3 py-1.5 text-xs font-bold text-indigo-200 bg-indigo-900/40 hover:bg-indigo-800/70 rounded-lg transition-all border border-indigo-700/60 hover:border-indigo-500">
+                                                    <span x-text="t('voloRitorno') || 'RITORNO (0% OTA)'">RITORNO (0% OTA)</span>
+                                                </a>
+                                            </template>
+                                        </div>
                                     </template>
                                 </td>
                             </tr>
@@ -736,8 +841,13 @@
             return {
                 lang: localStorage.getItem('tf_lang') || 'it',
                 todayDate: new Date().toISOString().split('T')[0],
+                quota: { used: 230, limit: 530, remaining: 300 },
+                selectedDateFilter: null,
+                filterTimeSlot: 'ALL',
+                filterAirport: 'ALL',
                 query: {
                     mode: 'COMBINED',
+                    trip_type: 'ONEWAY',
                     origin: '',
                     destination: '',
                     hotel_city: '',
@@ -772,6 +882,12 @@
 
                 initApp() {
                     this.loadHistory();
+                    this.loadQuota();
+                    this.$watch('query.date_from', (val) => {
+                        if (this.query.date_to && this.query.date_to < val) {
+                            this.query.date_to = val;
+                        }
+                    });
                 },
 
                 setLang(l) {
@@ -783,6 +899,22 @@
                     const dict = {
                         it: {
                             subtitle: 'Motore deterministico di comparazione ed arbitraggio viaggi • 0% Commissioni OTA',
+                            tripType: 'Tipo di Viaggio',
+                            oneWay: 'Solo Andata',
+                            roundTrip: 'Andata e Ritorno',
+                            roundTripHint: 'Ritorno coordinato: Data Partenza + Notti di soggiorno',
+                            matrixStripTitle: 'Matrice Prezzi per Data (Click per filtrare)',
+                            showAllDates: 'Mostra tutte le date',
+                            depTimeLabel: 'Fascia Oraria',
+                            airportLabel: 'Aeroporto Decollo',
+                            timeAll: 'Tutti',
+                            timeMorning: 'Mattina (06-12)',
+                            timeAfternoon: 'Pomeriggio (12-18)',
+                            timeEvening: 'Sera (18-24)',
+                            exportCsv: 'Esporta CSV',
+                            exportCsvTitle: 'Scarica i risultati attuali in formato CSV',
+                            voloAndata: 'ANDATA (0% OTA)',
+                            voloRitorno: 'RITORNO (0% OTA)',
                             systemActive: 'System Active • Redis AOF 24H',
                             reset: 'Reset',
                             history: 'Cronologia',
@@ -875,6 +1007,22 @@
                         },
                         en: {
                             subtitle: 'Deterministic travel comparison & arbitrage engine • 0% OTA Markups',
+                            tripType: 'Trip Type',
+                            oneWay: 'One-Way',
+                            roundTrip: 'Round-Trip',
+                            roundTripHint: 'Return coordinated: Departure Date + Nights stay',
+                            matrixStripTitle: 'Matrix Price Strip by Date (Click to filter)',
+                            showAllDates: 'Show all dates',
+                            depTimeLabel: 'Time Window',
+                            airportLabel: 'Departure Airport',
+                            timeAll: 'All',
+                            timeMorning: 'Morning (06-12)',
+                            timeAfternoon: 'Afternoon (12-18)',
+                            timeEvening: 'Evening (18-24)',
+                            exportCsv: 'Export CSV',
+                            exportCsvTitle: 'Download current results as CSV',
+                            voloAndata: 'OUTBOUND (0% OTA)',
+                            voloRitorno: 'RETURN (0% OTA)',
                             systemActive: 'System Active • Redis AOF 24H',
                             reset: 'Reset',
                             history: 'History',
@@ -1008,6 +1156,29 @@
                         list = list.filter(d => d.deal_type === 'accommodation' || (d.accommodation_name && d.deal_type !== 'package'));
                     }
 
+                    // Filter by Matrix Date Strip
+                    if (this.selectedDateFilter) {
+                        list = list.filter(d => (d.matrix_context || d.id || '').includes(this.selectedDateFilter));
+                    }
+
+                    // Filter by Departure Time Slot
+                    if (this.filterTimeSlot !== 'ALL') {
+                        list = list.filter(d => {
+                            if (!d.departure_time) return true;
+                            const h = parseInt(d.departure_time.split(':')[0], 10);
+                            if (isNaN(h)) return true;
+                            if (this.filterTimeSlot === 'MORNING') return h >= 6 && h < 12;
+                            if (this.filterTimeSlot === 'AFTERNOON') return h >= 12 && h < 18;
+                            if (this.filterTimeSlot === 'EVENING') return h >= 18 || h < 6;
+                            return true;
+                        });
+                    }
+
+                    // Filter by Departure Airport
+                    if (this.filterAirport !== 'ALL') {
+                        list = list.filter(d => (d.matrix_context || '').includes(this.filterAirport + ' ->'));
+                    }
+
                     // Sort
                     if (this.sortBy === 'price_asc') {
                         list.sort((a, b) => a.price_eur - b.price_eur);
@@ -1126,6 +1297,84 @@
                     }
                 },
 
+                async loadQuota() {
+                    try {
+                        const res = await fetch('/api/v1/quota/');
+                        if (res.ok) {
+                            this.quota = await res.json();
+                        }
+                    } catch (e) {
+                        console.error('Failed to load quota:', e);
+                    }
+                },
+
+                get matrixPriceDays() {
+                    if (!this.results || this.results.length === 0) return [];
+                    const dayMap = {};
+                    this.results.forEach(d => {
+                        const m = (d.matrix_context || d.id || '').match(/(\d{4}-\d{2}-\d{2})/);
+                        if (m) {
+                            const dateStr = m[1];
+                            if (!dayMap[dateStr] || d.price_eur < dayMap[dateStr].minPrice) {
+                                dayMap[dateStr] = {
+                                    date: dateStr,
+                                    minPrice: d.price_eur
+                                };
+                            }
+                        }
+                    });
+                    const days = Object.values(dayMap).sort((a, b) => a.date.localeCompare(b.date));
+                    if (days.length <= 1) return [];
+                    const minPriceOverall = Math.min(...days.map(d => d.minPrice));
+                    return days.map(d => {
+                        const dt = new Date(d.date + 'T00:00:00');
+                        const dayOfWeek = dt.toLocaleDateString(this.lang === 'it' ? 'it-IT' : 'en-US', { weekday: 'short' });
+                        const formattedDate = dt.toLocaleDateString(this.lang === 'it' ? 'it-IT' : 'en-US', { day: '2-digit', month: 'short' });
+                        return {
+                            ...d,
+                            dayOfWeek,
+                            formattedDate,
+                            is_best: d.minPrice === minPriceOverall
+                        };
+                    });
+                },
+
+                get availableAirports() {
+                    if (!this.results) return [];
+                    const airports = new Set();
+                    this.results.forEach(d => {
+                        const m = (d.matrix_context || '').match(/\b([A-Z]{3})\s*->/);
+                        if (m && m[1]) airports.add(m[1]);
+                    });
+                    return Array.from(airports).sort();
+                },
+
+                exportCSV() {
+                    const list = this.filteredResults;
+                    if (!list || list.length === 0) return;
+                    const headers = ["ID", "Tipo", "Provider", "Dettagli", "Data_Contesto", "Prezzo_EUR", "Link_Acquisto", "Ritorno_Dettagli", "Ritorno_Link"];
+                    const rows = list.map(d => [
+                        `"${d.id || ''}"`,
+                        `"${d.deal_type || ''}"`,
+                        `"${d.sub_provider || d.provider || ''}"`,
+                        `"${(d.flight_number || d.accommodation_name || '').replace(/"/g, '""')}"`,
+                        `"${(d.matrix_context || '').replace(/"/g, '""')}"`,
+                        d.price_eur,
+                        `"${d.deep_link || ''}"`,
+                        `"${(d.return_flight_number || '').replace(/"/g, '""')}"`,
+                        `"${d.return_deep_link || ''}"`
+                    ]);
+                    const csvContent = "\ufeff" + [headers.join(","), ...rows.map(e => e.join(","))].join("\n");
+                    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement("a");
+                    link.setAttribute("href", url);
+                    link.setAttribute("download", `travel_finder_deals_${new Date().toISOString().slice(0,10)}.csv`);
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                },
+
                 resetQuery() {
                     this.query = {
                         mode: 'COMBINED',
@@ -1195,7 +1444,8 @@
                         if (!payload.bed_type) delete payload.bed_type;
                         if (!payload.facilities || payload.facilities.length === 0) delete payload.facilities;
                         
-                        const res = await fetch(`/api/v1/search/?save_history=${saveHistory}`, {
+                        const shouldSave = (saveHistory === false) ? "false" : "true";
+                    const res = await fetch(`/api/v1/search/?save_history=${shouldSave}`, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify(payload)
