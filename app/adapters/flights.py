@@ -104,12 +104,43 @@ def build_direct_airline_link(airline: str, origin: str, destination: str, date:
         qualifier = "nonstop" if is_direct else "oneway"
         return f"https://www.google.com/travel/flights?q=Flights%20from%20{o_clean}%20to%20{d_clean}%20on%20{date}%20{qualifier}"
 
+COMMON_CITY_TO_IATA = {
+    "MILANO": "MIL", "MILAN": "MIL",
+    "ROMA": "ROM", "ROME": "ROM",
+    "LONDRA": "LON", "LONDON": "LON",
+    "PARIGI": "PAR", "PARIS": "PAR",
+    "NEW YORK": "NYC", "NEWYORK": "NYC", "NEW-YORK": "NYC",
+    "BERLINO": "BER", "BERLIN": "BER",
+    "BARCELLONA": "BCN", "BARCELONA": "BCN",
+    "MADRID": "MAD",
+    "AMSTERDAM": "AMS",
+    "LISBONA": "LIS", "LISBON": "LIS",
+    "DUBLINO": "DUB", "DUBLIN": "DUB",
+    "VIENNA": "VIE",
+    "BRUXELLES": "BRU", "BRUSSELS": "BRU",
+    "MONACO": "MUC", "MUNICH": "MUC",
+    "FRANCOFORTE": "FRA", "FRANKFURT": "FRA",
+    "TOKYO": "TYO",
+    "DUBAI": "DXB",
+    "ZURIGO": "ZRH", "ZURICH": "ZRH",
+    "GINEVRA": "GVA", "GENEVA": "GVA",
+    "VENEZIA": "VCE", "VENICE": "VCE",
+    "NAPOLI": "NAP", "NAPLES": "NAP",
+    "TORINO": "TRN", "TURIN": "TRN",
+    "BOLOGNA": "BLQ",
+    "PALERMO": "PMO",
+    "CATANIA": "CTA",
+    "BARI": "BRI"
+}
+
 def format_location_code(raw_code: str) -> str:
     c = (raw_code or "").strip().upper()
     if not c:
         return ""
     if "." in c:
         return c
+    if c in COMMON_CITY_TO_IATA:
+        c = COMMON_CITY_TO_IATA[c]
     if c in KNOWN_METRO_CODES:
         return f"{c}.CITY"
     return f"{c}.AIRPORT"

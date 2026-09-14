@@ -16,14 +16,15 @@ async def resolve_booking_location(
     redis_key = f"travel:location_cache:{clean_target}"
 
     # Check Redis cache first
-    try:
-        cached = redis_client.get(redis_key)
-        if cached:
-            cached_str = cached.decode('utf-8') if isinstance(cached, bytes) else cached
-            data = json.loads(cached_str)
-            return data.get("dest_id"), data.get("dest_type", "city")
-    except Exception as e:
-        print(f"Redis location cache read error: {e}")
+    if redis_client:
+        try:
+            cached = redis_client.get(redis_key)
+            if cached:
+                cached_str = cached.decode('utf-8') if isinstance(cached, bytes) else cached
+                data = json.loads(cached_str)
+                return data.get("dest_id"), data.get("dest_type", "city")
+        except Exception as e:
+            print(f"Redis location cache read error: {e}")
 
     # Not cached: query RapidAPI Booking locations
     loc_url = f"https://{host}/v1/hotels/locations"

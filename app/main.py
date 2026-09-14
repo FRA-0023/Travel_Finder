@@ -80,12 +80,12 @@ def get_quota():
 
 
 @app.post("/api/v1/search/", response_model=dict)
-async def search(query: SearchQuery, save_history: bool = True):
+async def search(query: SearchQuery, save_history: bool = True, force_live: bool = False):
     atomic_queries = expand_atomic_queries(query)
     all_deals = []
     queries_to_fetch = []
 
-    # 1. Verifica granulare della cache Redis v6 per singola permutazione
+    # 1. Verifica granulare della cache Redis v7 per singola permutazione
     for atomic_q in atomic_queries:
         d_flag = 1 if getattr(atomic_q, "direct_flights_only", True) else 0
         tt_flag = getattr(atomic_q, "trip_type", "ONEWAY")
@@ -103,7 +103,7 @@ async def search(query: SearchQuery, save_history: bool = True):
             f"D{d_flag}:M{m_flag}:S{s_flag}:DK{dk_flag}:BF{bf_flag}:BT{bt_flag}:F{fac_flag}"
         )
 
-        cached_data = redis_client.get(cache_key)
+        cached_data = None if force_live else redis_client.get(cache_key)
         if cached_data:
             try:
                 cached_list = json.loads(cached_data)
@@ -114,6 +114,15 @@ async def search(query: SearchQuery, save_history: bool = True):
             queries_to_fetch.append((atomic_q, cache_key))
 
     cached_flag = len(queries_to_fetch) == 0
+
+    # 1.1 Quota Hard-Stop: blocca esecuzioni live se la quota mensile è esaurita
+    if queries_to_fetch:
+        quota_info = get_quota_status(redis_client)
+        if quota_info.get("remaining", 0) <= 0:
+            raise HTTPException(
+                status_code=429,
+                detail="Quota mensile RapidAPI esaurita (530/530 chiamate). Le ricerche da cache rimangono disponibili."
+            )
 
     # 2. Esecuzione sequenziale controllata (0.5s anti-429) con quota tracking
     for atomic_q, c_key in queries_to_fetch:
