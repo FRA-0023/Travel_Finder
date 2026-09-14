@@ -14,11 +14,24 @@ Engine deterministico e modulare per la ricerca, comparazione e aggregazione di 
 8. **UI Executive Dark Mode:** Dashboard reattiva in Tailwind CSS e Alpine.js con evidenziazione algoritmica dell'Absolute Best (prezzo minimo assoluto) e micro-metriche.
 
 ## Stato Attuale (2026-09-14)
-- **Situazione Presente:** Risolti i bug di duplicazione e segmentazione cronologia: implementata deduplicazione deterministica su Redis (`get_query_signature`), parametro `save_history=false` al caricamento da drawer (zero doppioni al click), e sincronizzazione reattiva della cronologia con la modalità di ricerca attiva (tab dedicati per Voli, Alloggi, Smart e Tutte con contatori live).
-- **Prossimo Passo:** Supporto voli di ritorno (round-trip matrix), alert di variazione prezzo e monitoraggio consumo quota RapidAPI (530 req/mese).
-- **Blocchi Aperti:** Nessuno. Test suite a 8/8 superata con verifica live via Puppeteer.
+- **Situazione Presente:** Completata la transizione ad architettura SOLID (moduli `services/`), Quota Shield atomico con baseline 230/530 e badge UI live, supporto nativo voli Round-Trip (A/R) e Smart Pairing con andata + hotel + ritorno, sanificazione deep-link hub metro, Matrix Price Strip a colpo d'occhio, filtri orari/scali, esportazione CSV, favicon e scorciatoia Windows Desktop con icona dedicata.
+- **Prossimo Passo:** Alert asincroni via webhook/email su ribassi di prezzo e monitoraggio continuo della quota residua.
+- **Blocchi Aperti:** Nessuno. Test suite estesa a 13/13 (100% superata), container operativi e CI GitHub Actions verde.
 
 ## Log delle Sessioni
+
+### 2026-09-14 (Sessione Pomeridiana: Architettura SOLID, Quota Shield, Round-Trip & Matrix UX)
+- **Scorporo Architetturale SOLID (`app/services/`):** De-monolitizzato `app/main.py` (ridotto da 365 righe a controller snello) introducendo micro-servizi a responsabilità singola: `quota.py` (monitoraggio atomico), `locations.py` (caching persistente), `history.py` (deduplicazione canonica) e `matrix.py` (permutazioni e pairing cartesiano).
+- **RapidAPI Quota Shield & Live Header Badge:** Inizializzato contatore atomico Redis `travel:rapidapi:monthly_usage:{YYYY-MM}` con baseline reale (230 chiamate già effettuate nel mese). Creato endpoint `GET /api/v1/quota/` e integrato badge visivo reattivo nel frontend con transizione cromatica (verde/ambra/rosso) per monitorare live le chiamate usate e residue (238/530).
+- **Location Cache Persistente in Redis:** Eliminata la cache volatile in memoria Python per la risoluzione dei codici città (`dest_id`); migrata su Redis con chiave `travel:location_cache:{city}` e TTL di 60 giorni, azzerando le chiamate duplicate a `/v1/hotels/locations`.
+- **Supporto Voli Round-Trip (A/R) & Smart Pairing Integrale:** Aggiunto parametro `trip_type` ("ONEWAY" vs "ROUND_TRIP"). Se attivato, l'engine calcola deterministicamente il volo di ritorno per la data `date_from + nights` sulla tratta inversa, sommando i vettori a tariffa netta 0% markup e generando doppio checkout (Andata + Ritorno). Nei pacchetti combinati il costo totale include ora Volo Andata + Hotel + Volo Ritorno senza omissioni.
+- **Sanificazione Deep-Link Hub Metropolitani:** Risolto il rischio di pagine 404/blank sui siti ufficiali: i codici metro (`MIL`, `LON`, `ROM`) vengono mappati automaticamente sugli hub operativi delle singole compagnie (Ryanair su BGY, EasyJet su MXP, Wizz Air su MXP) con fallback su Google Flights con parametri di rotta compilati.
+- **Validazione Pydantic Date Range:** Introdotto `@model_validator(mode="after")` in `SearchQuery` che respinge date invertite (`date_to < date_from`) o formati non validi restituendo errore `HTTP 422` descrittivo, affiancato da vincolo HTML `:min="query.date_from"` dinamico sul date-picker.
+- **Matrix Price Strip (Visual Day-by-Day Arbitrage):** Introdotta sopra la tabella risultati una barra orizzontale a card che raggruppa le date permutate, calcola il prezzo minimo giornaliero, evidenzia il giorno più conveniente (`BEST`) e permette di filtrare istantaneamente la lista al click.
+- **Filtri Client-Side Avanzati & Esportazione CSV:** Aggiunti chip di filtro per fascia oraria di partenza (Mattina, Pomeriggio, Sera) e per singolo aeroporto di decollo. Integrato pulsante discreto `Esporta CSV` per scaricare i deal filtrati comprensivi di link diretti e dettagli di ritorno.
+- **Desktop Shortcut & Icona Multi-Risoluzione:** Generata icona ad alta risoluzione in `app/static/favicon.ico` e creata la scorciatoia ufficiale Windows in `C:\Users\3003f\Desktop\Travel Finder.lnk` con target `http://localhost:8000/ui/`.
+- **Test Suite & CI Coverage (13/13 Passed):** Aggiunti 5 test di integrazione per validazione Pydantic, endpoint quota, pairing round-trip, sanificazione link e caching location. 100% test superati in locale e pipeline GitHub Actions CI verde (run `#34821344393`).
+
 
 ### 2026-09-14
 - **Deduplicazione Intelligente Cronologia (Anti-Duplicate):** Implementata funzione di fingerprinting canonico `get_query_signature` su `main.py` che purga query identiche prima dell'archiviazione in Redis, evitando proliferazione di duplicati quando si ri-esegue o consulta una ricerca pregressa.
