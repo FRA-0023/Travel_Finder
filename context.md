@@ -14,13 +14,16 @@ Engine deterministico e modulare per la ricerca, comparazione e aggregazione di 
 8. **UI Executive Dark Mode:** Dashboard reattiva in Tailwind CSS e Alpine.js con evidenziazione algoritmica dell'Absolute Best (prezzo minimo assoluto) e micro-metriche.
 
 ## Stato Attuale (2026-09-14)
-- **Situazione Presente:** Risolti tutti i 7 punti critici: finestra Matrix estesa fino a 30 giorni, preservazione completa dei risultati multi-data per alloggi e pacchetti (risolto output singolo), deep link Booking con iniezione esatta di date check-in/out e occupanti, spaziatura header ottimizzata, scaling UI al 90% (executive visual density), cronologia ricerche persistente su Redis con drawer reattivo e switcher bilingue Italiano/Inglese.
+- **Situazione Presente:** Risolti i bug di duplicazione e segmentazione cronologia: implementata deduplicazione deterministica su Redis (`get_query_signature`), parametro `save_history=false` al caricamento da drawer (zero doppioni al click), e sincronizzazione reattiva della cronologia con la modalità di ricerca attiva (tab dedicati per Voli, Alloggi, Smart e Tutte con contatori live).
 - **Prossimo Passo:** Supporto voli di ritorno (round-trip matrix), alert di variazione prezzo e monitoraggio consumo quota RapidAPI (530 req/mese).
-- **Blocchi Aperti:** Nessuno. Test suite a 7/7 superata con verifica live via Puppeteer.
+- **Blocchi Aperti:** Nessuno. Test suite a 8/8 superata con verifica live via Puppeteer.
 
 ## Log delle Sessioni
 
 ### 2026-09-14
+- **Deduplicazione Intelligente Cronologia (Anti-Duplicate):** Implementata funzione di fingerprinting canonico `get_query_signature` su `main.py` che purga query identiche prima dell'archiviazione in Redis, evitando proliferazione di duplicati quando si ri-esegue o consulta una ricerca pregressa.
+- **Parametro `save_history=false` & Non-Duplicazione al Click:** Al click su una voce di cronologia nel drawer, il frontend passa `save_history=false` a `/api/v1/search/`, consentendo l'ispezione immediata dei risultati cached senza inserire doppioni nella cronologia né alterare i timestamp esistenti.
+- **Cronologia Segmentata & Sincronizzata per Modalità (Voli / Alloggi / Smart):** Il drawer di cronologia ora filtra reattivamente in base alla modalità di ricerca attiva (`FLIGHT_ONLY`, `ACCOMMODATION_ONLY`, `COMBINED`). Introdotti tab di navigazione rapida (`Modalità Corrente`, `Solo Voli`, `Solo Alloggi`, `Smart Pairing`, `Tutte`) con badge numerici dedicati sia nel drawer che nell'header (`1 / 3`), e stati vuoti contestuali per modalità.
 - **Matrix Window Estesa a 30 Giorni:** Eliminato il vincolo rigido dei 15 giorni (esteso fino a 30 giorni consecutivi su backend e frontend) con parsing temporale timezone-safe (`new Date(date + 'T00:00:00')`).
 - **Risoluzione Output Singolo Matrici Alloggi & Pacchetti:** Risolto il bug per cui le matrici multi-data collassavano in un singolo risultato a video; assegnato ID univoco per data a ogni alloggio (`BKG_{hotel_id}_{checkin}_{nights}N`), corretto il fallback su `origins = [None]` in `ACCOMMODATION_ONLY` e indicizzato il loop DOM in Alpine.js con `:key="(deal.id || '') + '_' + index"`.
 - **Deep Link Dinamici Booking.com (Check-In & Check-Out):** Creata funzione `build_booking_hotel_link` con iniezione automatica di `checkin`, `checkout`, `group_adults`, `no_rooms` e `selected_currency=EUR` nell'URL; upgrade dinamico sui record recuperati dalla cache Redis pregressa.

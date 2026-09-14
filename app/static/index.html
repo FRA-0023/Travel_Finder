@@ -150,7 +150,9 @@
                         class="flex items-center gap-1.5 text-xs text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 px-3 py-1.5 rounded-lg border border-zinc-800 transition-colors">
                     <svg class="w-3.5 h-3.5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     <span x-text="t('history')">Cronologia</span>
-                    <span x-show="historyList.length > 0" class="px-1.5 py-0.2 text-[10px] bg-blue-600/40 text-blue-300 rounded-full font-mono-num font-bold" x-text="historyList.length"></span>
+                    <span x-show="historyList.length > 0" class="px-1.5 py-0.2 text-[10px] bg-blue-600/40 text-blue-300 rounded-full font-mono-num font-bold" 
+                          x-text="currentModeHistoryCount > 0 ? (currentModeHistoryCount + ' / ' + historyList.length) : historyList.length"
+                          :title="currentModeHistoryCount > 0 ? (currentModeHistoryCount + ' in questa modalità su ' + historyList.length + ' totali') : (historyList.length + ' totali')"></span>
                 </button>
 
                 <!-- Reset Button -->
@@ -162,7 +164,7 @@
 
         <!-- Collapsible Search History Drawer / Quick-Chips Bar -->
         <div x-show="showHistory" x-collapse x-cloak class="mb-4 glass-panel rounded-2xl p-4 border border-zinc-800/90 shadow-2xl">
-            <div class="flex justify-between items-center mb-3 pb-2 border-b border-zinc-800/80">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-3 pb-2 border-b border-zinc-800/80">
                 <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-2">
                     <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     <span x-text="t('recentSearches')">Ricerche Precedenti nel Database</span>
@@ -175,12 +177,64 @@
                     <button @click="showHistory = false" class="text-zinc-500 hover:text-zinc-300 text-sm px-1.5 py-0.5 rounded hover:bg-zinc-800">✕</button>
                 </div>
             </div>
+
+            <!-- Mode Filter Tabs for History -->
+            <div class="flex flex-wrap items-center gap-1.5 mb-3.5 bg-zinc-950/70 p-1 rounded-xl border border-zinc-800/80 text-xs">
+                <button type="button" @click="historyTab = 'AUTO'"
+                        :class="historyTab === 'AUTO' ? 'bg-blue-600 text-white shadow font-bold' : 'text-zinc-400 hover:text-zinc-200'"
+                        class="px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5">
+                    <span x-text="t('activeMode')">Modalità Corrente</span>
+                    <span class="text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold"
+                          :class="historyTab === 'AUTO' ? 'bg-blue-800/90 text-white' : 'bg-zinc-800 text-zinc-400'"
+                          x-text="currentModeHistoryCount"></span>
+                </button>
+                <button type="button" @click="historyTab = 'FLIGHT_ONLY'"
+                        :class="historyTab === 'FLIGHT_ONLY' ? 'bg-indigo-600 text-white shadow font-bold' : 'text-zinc-400 hover:text-zinc-200'"
+                        class="px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5">
+                    <span x-text="t('flightOnly')">Solo Voli</span>
+                    <span class="text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold"
+                          :class="historyTab === 'FLIGHT_ONLY' ? 'bg-indigo-800/90 text-white' : 'bg-zinc-800 text-zinc-400'"
+                          x-text="countHistoryFor('FLIGHT_ONLY')"></span>
+                </button>
+                <button type="button" @click="historyTab = 'ACCOMMODATION_ONLY'"
+                        :class="historyTab === 'ACCOMMODATION_ONLY' ? 'bg-emerald-600 text-white shadow font-bold' : 'text-zinc-400 hover:text-zinc-200'"
+                        class="px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5">
+                    <span x-text="t('accommodationOnly')">Solo Alloggi</span>
+                    <span class="text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold"
+                          :class="historyTab === 'ACCOMMODATION_ONLY' ? 'bg-emerald-800/90 text-white' : 'bg-zinc-800 text-zinc-400'"
+                          x-text="countHistoryFor('ACCOMMODATION_ONLY')"></span>
+                </button>
+                <button type="button" @click="historyTab = 'COMBINED'"
+                        :class="historyTab === 'COMBINED' ? 'bg-blue-600 text-white shadow font-bold' : 'text-zinc-400 hover:text-zinc-200'"
+                        class="px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5">
+                    <span x-text="t('smartPairing')">Smart Pairing</span>
+                    <span class="text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold"
+                          :class="historyTab === 'COMBINED' ? 'bg-blue-800/90 text-white' : 'bg-zinc-800 text-zinc-400'"
+                          x-text="countHistoryFor('COMBINED')"></span>
+                </button>
+                <button type="button" @click="historyTab = 'ALL'"
+                        :class="historyTab === 'ALL' ? 'bg-zinc-800 text-white shadow font-bold' : 'text-zinc-400 hover:text-zinc-200'"
+                        class="px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 sm:ml-auto">
+                    <span x-text="t('allHistory')">Tutte</span>
+                    <span class="text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold"
+                          :class="historyTab === 'ALL' ? 'bg-zinc-700 text-white' : 'bg-zinc-800 text-zinc-400'"
+                          x-text="historyList.length"></span>
+                </button>
+            </div>
             
-            <div x-show="loadingHistory" class="text-xs text-zinc-500 py-3 text-center" x-text="t('loadingHistory')">Caricamento cronologia da Redis...</div>
-            <div x-show="!loadingHistory && historyList.length === 0" class="text-xs text-zinc-500 py-3 text-center" x-text="t('noHistory')">Nessuna ricerca precedente salvata nel database.</div>
+            <div x-show="loadingHistory" class="text-xs text-zinc-500 py-4 text-center" x-text="t('loadingHistory')">Caricamento cronologia da Redis...</div>
+            <div x-show="!loadingHistory && filteredHistoryList.length === 0" class="text-xs text-zinc-400 py-6 text-center space-y-2">
+                <p x-text="getEmptyHistoryMessage()"></p>
+                <button x-show="activeHistoryTab !== 'ALL' && historyList.length > 0" 
+                        type="button" @click="historyTab = 'ALL'"
+                        class="inline-flex items-center gap-1 text-[11px] text-blue-400 hover:text-blue-300 font-semibold underline cursor-pointer">
+                    <span x-text="t('showAllHistory')">Mostra tutte le ricerche nel database</span>
+                    <span x-text="'(' + historyList.length + ')'"></span>
+                </button>
+            </div>
             
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 max-h-60 overflow-y-auto pr-1">
-                <template x-for="item in historyList" :key="item.id">
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 max-h-64 overflow-y-auto pr-1">
+                <template x-for="item in filteredHistoryList" :key="item.id">
                     <div @click="applyHistoryItem(item)" 
                          class="p-3 rounded-xl bg-zinc-950/60 hover:bg-zinc-900 border border-zinc-800/80 hover:border-blue-500/50 cursor-pointer transition-all group shadow-sm">
                         <div class="flex justify-between items-start gap-1">
@@ -211,19 +265,19 @@
             <div class="mb-6 border-b border-zinc-800/80 pb-5">
                 <label class="block text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-2.5" x-text="t('searchMode')">Modalità di Ricerca</label>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-zinc-950/60 p-1.5 rounded-xl border border-zinc-800/60">
-                    <button type="button" @click="query.mode = 'FLIGHT_ONLY'"
+                    <button type="button" @click="setMode('FLIGHT_ONLY')"
                             class="flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-150"
                             :class="query.mode === 'FLIGHT_ONLY' ? 'bg-zinc-800 text-white shadow-md border border-zinc-700/80' : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/40'">
                         <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
                         <span x-text="t('flightOnly')">Solo Voli</span>
                     </button>
-                    <button type="button" @click="query.mode = 'ACCOMMODATION_ONLY'"
+                    <button type="button" @click="setMode('ACCOMMODATION_ONLY')"
                             class="flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-150"
                             :class="query.mode === 'ACCOMMODATION_ONLY' ? 'bg-zinc-800 text-white shadow-md border border-zinc-700/80' : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/40'">
                         <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
                         <span x-text="t('accommodationOnly')">Solo Alloggi</span>
                     </button>
-                    <button type="button" @click="query.mode = 'COMBINED'"
+                    <button type="button" @click="setMode('COMBINED')"
                             class="flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-150 relative"
                             :class="query.mode === 'COMBINED' ? 'bg-blue-600/20 text-blue-300 shadow-md border border-blue-500/50' : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/40'">
                         <span class="relative flex h-2 w-2">
@@ -714,6 +768,7 @@
                 showHistory: false,
                 loadingHistory: false,
                 historyList: [],
+                historyTab: 'AUTO',
 
                 initApp() {
                     this.loadHistory();
@@ -735,6 +790,12 @@
                             clearHistory: 'Svuota cronologia',
                             loadingHistory: 'Caricamento cronologia da Redis...',
                             noHistory: 'Nessuna ricerca precedente salvata nel database.',
+                            activeMode: 'Modalità Corrente',
+                            allHistory: 'Tutte',
+                            showAllHistory: 'Mostra tutte le ricerche nel database',
+                            noFlightHistory: 'Nessuna ricerca voli salvata nel database per questa modalità.',
+                            noHotelHistory: 'Nessuna ricerca alloggi salvata nel database per questa modalità.',
+                            noSmartHistory: 'Nessuna ricerca smart pairing salvata nel database per questa modalità.',
                             searchMode: 'Modalità di Ricerca',
                             flightOnly: 'Solo Voli',
                             accommodationOnly: 'Solo Alloggi',
@@ -821,6 +882,12 @@
                             clearHistory: 'Clear history',
                             loadingHistory: 'Loading history from Redis...',
                             noHistory: 'No previous searches found in database.',
+                            activeMode: 'Current Mode',
+                            allHistory: 'All',
+                            showAllHistory: 'Show all searches in database',
+                            noFlightHistory: 'No flight searches saved in database for this mode.',
+                            noHotelHistory: 'No accommodation searches saved in database for this mode.',
+                            noSmartHistory: 'No smart pairing searches saved in database for this mode.',
                             searchMode: 'Search Mode',
                             flightOnly: 'Flights Only',
                             accommodationOnly: 'Accommodations Only',
@@ -967,6 +1034,44 @@
                     }
                 },
 
+                setMode(m) {
+                    this.query.mode = m;
+                    if (this.historyTab !== 'ALL') {
+                        this.historyTab = 'AUTO';
+                    }
+                },
+
+                get activeHistoryTab() {
+                    return this.historyTab === 'AUTO' ? this.query.mode : this.historyTab;
+                },
+
+                get filteredHistoryList() {
+                    if (!this.historyList) return [];
+                    const tab = this.activeHistoryTab;
+                    if (tab === 'ALL') {
+                        return this.historyList;
+                    }
+                    return this.historyList.filter(item => item.query && item.query.mode === tab);
+                },
+
+                countHistoryFor(mode) {
+                    if (!this.historyList) return 0;
+                    if (mode === 'ALL') return this.historyList.length;
+                    return this.historyList.filter(item => item.query && item.query.mode === mode).length;
+                },
+
+                get currentModeHistoryCount() {
+                    return this.countHistoryFor(this.query.mode);
+                },
+
+                getEmptyHistoryMessage() {
+                    const tab = this.activeHistoryTab;
+                    if (tab === 'FLIGHT_ONLY') return this.t('noFlightHistory');
+                    if (tab === 'ACCOMMODATION_ONLY') return this.t('noHotelHistory');
+                    if (tab === 'COMBINED') return this.t('noSmartHistory');
+                    return this.t('noHistory');
+                },
+
                 toggleHistory() {
                     this.showHistory = !this.showHistory;
                     if (this.showHistory) {
@@ -1004,8 +1109,11 @@
                     if (!item || !item.query) return;
                     this.query = { ...this.query, ...item.query };
                     this.query.facilities = Array.isArray(this.query.facilities) ? this.query.facilities : [];
+                    if (this.historyTab !== 'ALL') {
+                        this.historyTab = 'AUTO';
+                    }
                     this.showHistory = false;
-                    this.executeSearch();
+                    this.executeSearch(false);
                 },
 
                 formatTimestamp(ts) {
@@ -1071,7 +1179,7 @@
                     this.loadingStepMessage = 'COMPUTING VECTORS...';
                 },
 
-                async executeSearch() {
+                async executeSearch(saveHistory = true) {
                     this.loading = true;
                     this.errorMessage = null;
                     this.startLoadingSteps();
@@ -1087,7 +1195,7 @@
                         if (!payload.bed_type) delete payload.bed_type;
                         if (!payload.facilities || payload.facilities.length === 0) delete payload.facilities;
                         
-                        const res = await fetch('/api/v1/search/', {
+                        const res = await fetch(`/api/v1/search/?save_history=${saveHistory}`, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify(payload)
@@ -1130,8 +1238,10 @@
                             
                             this.cached = data.cached;
                             
-                            // Refresh history silently in background
-                            this.loadHistory();
+                            // Refresh history silently in background ONLY if saveHistory was requested
+                            if (saveHistory) {
+                                this.loadHistory();
+                            }
                         } else {
                             const errText = await res.text();
                             this.errorMessage = `Server error (${res.status}): ${errText.slice(0, 120)}`;

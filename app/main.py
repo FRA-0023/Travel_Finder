@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import RedirectResponse
-from typing import List
+from typing import List, Optional
 import json
 import os
 import redis
@@ -47,6 +47,11 @@ except redis.ConnectionError:
             if isinstance(lst, list):
                 if end == -1: self.store[k] = lst[start:]
                 else: self.store[k] = lst[start:end+1]
+        def rpush(self, k, *values):
+            if k not in self.store or not isinstance(self.store[k], list):
+                self.store[k] = []
+            for v in values:
+                self.store[k].append(v)
         def delete(self, *keys):
             for k in keys:
                 self.store.pop(k, None)
@@ -58,6 +63,30 @@ accommodation_adapter = AccommodationAdapter()
 import itertools
 import re
 from datetime import datetime, timedelta
+
+def get_query_signature(q: dict | SearchQuery) -> str:
+    if isinstance(q, SearchQuery):
+        data = q.model_dump()
+    else:
+        data = q or {}
+    m = data.get("mode") or ""
+    orig = (data.get("origin") or "").strip().upper()
+    dest = (data.get("destination") or "").strip().upper()
+    city = (data.get("hotel_city") or "").strip().lower()
+    d_from = data.get("date_from") or ""
+    d_to = data.get("date_to") or ""
+    nights = data.get("nights") or 1
+    adults = data.get("adults") or 1
+    rooms = data.get("rooms") or 1
+    direct = 1 if data.get("direct_flights_only", True) else 0
+    stars = data.get("min_stars") or 0
+    max_p = int(data.get("max_price_eur") or 0)
+    max_d = int((data.get("max_distance_km") or 0) * 10)
+    bf = 1 if data.get("breakfast_included") else 0
+    bed = (data.get("bed_type") or "").lower()
+    fac_list = data.get("facilities") or []
+    fac = "-".join(sorted([f.lower().strip() for f in fac_list]))
+    return f"{m}:{orig}:{dest}:{city}:{d_from}:{d_to}:N{nights}:A{adults}:R{rooms}:D{direct}:S{stars}:P{max_p}:DK{max_d}:BF{bf}:BT{bed}:F{fac}"
 
 def extract_deal_date(deal: TravelDeal) -> str | None:
     text = f"{deal.matrix_context or ''} {deal.id}"
@@ -137,7 +166,7 @@ def generate_combined_packages(deals: list[TravelDeal], query: SearchQuery) -> l
     return package_deals
 
 @app.post("/api/v1/search/", response_model=dict)
-async def search(query: SearchQuery):
+async def search(query: SearchQuery, save_history: bool = True):
     origins = [x.strip() for x in query.origin.split(",") if x.strip()]
     if not origins and query.mode == "ACCOMMODATION_ONLY":
         origins = [None]
@@ -281,29 +310,46 @@ async def search(query: SearchQuery):
     else:
         final_deals = [deal.model_dump() for deal in sorted_atomic[:300]]
 
-    # 6. Salva la query e metadati nella cronologia Redis
-    try:
-        best_price = min([d["price_eur"] for d in final_deals]) if final_deals else None
-        history_item = {
-            "id": f"hist_{int(datetime.now().timestamp() * 1000)}",
-            "timestamp": datetime.now().isoformat()[:19],
-            "query": query.model_dump(),
-            "deals_count": len(final_deals),
-            "best_price": best_price
-        }
-        redis_client.lpush("travel:search_history", json.dumps(history_item))
-        redis_client.ltrim("travel:search_history", 0, 49)
-    except Exception as ex:
-        print(f"Failed to record search history: {ex}")
+    # 6. Salva la query e metadati nella cronologia Redis (con deduplicazione)
+    if save_history:
+        try:
+            sig = get_query_signature(query)
+            raw_items = redis_client.lrange("travel:search_history", 0, -1)
+            clean_items = []
+            for raw in raw_items:
+                try:
+                    raw_str = raw.decode('utf-8') if isinstance(raw, bytes) else raw
+                    it = json.loads(raw_str)
+                    q_dict = it.get("query", {})
+                    if get_query_signature(q_dict) != sig:
+                        clean_items.append(raw_str)
+                except Exception:
+                    continue
+
+            best_price = min([d["price_eur"] for d in final_deals]) if final_deals else None
+            history_item = {
+                "id": f"hist_{int(datetime.now().timestamp() * 1000)}",
+                "timestamp": datetime.now().isoformat()[:19],
+                "query": query.model_dump(),
+                "deals_count": len(final_deals),
+                "best_price": best_price
+            }
+            all_to_store = [json.dumps(history_item)] + clean_items[:49]
+            redis_client.delete("travel:search_history")
+            redis_client.rpush("travel:search_history", *all_to_store)
+        except Exception as ex:
+            print(f"Failed to record search history: {ex}")
 
     return {"deals": final_deals, "cached": cached_flag}
 
 
 @app.get("/api/v1/history/", response_model=dict)
-def get_search_history():
+def get_search_history(mode: Optional[str] = None):
     try:
-        items = redis_client.lrange("travel:search_history", 0, 20)
+        items = redis_client.lrange("travel:search_history", 0, 49)
         history = [json.loads(item.decode('utf-8') if isinstance(item, bytes) else item) for item in items]
+        if mode and mode != "ALL":
+            history = [h for h in history if h.get("query", {}).get("mode") == mode]
         return {"history": history}
     except Exception as e:
         return {"history": [], "error": str(e)}

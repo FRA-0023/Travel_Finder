@@ -202,3 +202,66 @@ def test_search_accommodation_multi_date_and_history():
             assert latest["query"]["date_to"] == "2026-10-17"
     run_async(_test())
 
+def test_history_deduplication_and_mode_filtering():
+    async def _test():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            # Svuota cronologia per isolare il test
+            await client.delete("/api/v1/history/")
+
+            hotel_payload = {
+                "mode": "ACCOMMODATION_ONLY",
+                "hotel_city": "Bergamo",
+                "date_from": "2026-10-15",
+                "nights": 2,
+                "adults": 2,
+                "rooms": 1
+            }
+
+            # 1. Prima ricerca hotel (salva in cronologia)
+            res1 = await client.post("/api/v1/search/?save_history=true", json=hotel_payload)
+            assert res1.status_code == 200
+
+            hist1 = (await client.get("/api/v1/history/")).json().get("history", [])
+            assert len(hist1) == 1
+
+            # 2. Seconda ricerca IDENTICA (deve deduplicare, non aggiungere doppione)
+            res2 = await client.post("/api/v1/search/?save_history=true", json=hotel_payload)
+            assert res2.status_code == 200
+
+            hist2 = (await client.get("/api/v1/history/")).json().get("history", [])
+            assert len(hist2) == 1, "La cronologia non deve duplicare ricerche identiche"
+
+            # 3. Terza ricerca con save_history=false (click da cronologia: non salva nulla)
+            res3 = await client.post("/api/v1/search/?save_history=false", json=hotel_payload)
+            assert res3.status_code == 200
+
+            hist3 = (await client.get("/api/v1/history/")).json().get("history", [])
+            assert len(hist3) == 1, "save_history=false non deve toccare la cronologia"
+
+            # 4. Ricerca Volo (modalità differente)
+            flight_payload = {
+                "mode": "FLIGHT_ONLY",
+                "origin": "MXP",
+                "destination": "JFK",
+                "date_from": "2026-10-15"
+            }
+            res_fl = await client.post("/api/v1/search/?save_history=true", json=flight_payload)
+            assert res_fl.status_code == 200
+
+            hist_all = (await client.get("/api/v1/history/")).json().get("history", [])
+            assert len(hist_all) == 2
+
+            # 5. Filtro per modalità via query param mode
+            hist_fl = (await client.get("/api/v1/history/?mode=FLIGHT_ONLY")).json().get("history", [])
+            assert len(hist_fl) == 1
+            assert hist_fl[0]["query"]["mode"] == "FLIGHT_ONLY"
+
+            hist_ht = (await client.get("/api/v1/history/?mode=ACCOMMODATION_ONLY")).json().get("history", [])
+            assert len(hist_ht) == 1
+            assert hist_ht[0]["query"]["mode"] == "ACCOMMODATION_ONLY"
+
+            hist_comb = (await client.get("/api/v1/history/?mode=COMBINED")).json().get("history", [])
+            assert len(hist_comb) == 0
+    run_async(_test())
+
+
