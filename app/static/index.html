@@ -320,6 +320,16 @@
                         <input type="text" x-model="query.origin" class="w-full input-dark rounded-xl px-3.5 py-2 text-sm uppercase placeholder:normal-case font-mono-num" placeholder="es. CRL, BRU">
                         <p class="text-[11px] text-zinc-500 mt-1" x-text="t('originSub')">Supporta aeroporti multipli separati da virgola</p>
                     </div>
+
+                    <!-- Swap Origin & Destination Button -->
+                    <div x-show="query.mode !== 'ACCOMMODATION_ONLY'" class="flex justify-end -my-2 mr-2 z-10 relative">
+                        <button type="button" @click="swapLocations()"
+                                class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-blue-300 rounded-lg border border-zinc-700 shadow-md text-[11px] font-semibold transition-all cursor-pointer"
+                                :title="t('swapTitle')">
+                            <svg class="w-3.5 h-3.5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
+                            <span x-text="t('swapBtn')">Inverti Tratta</span>
+                        </button>
+                    </div>
                     
                     <div>
                         <div class="flex justify-between items-center mb-1">
@@ -369,6 +379,7 @@
                             <span class="text-[9px] text-indigo-400 font-mono tracking-wider">GEO-ARBITRAGE</span>
                         </div>
                         <select x-model="query.vpn_country" class="w-full input-dark rounded-xl px-3 py-2 text-xs text-zinc-200 cursor-pointer">
+                            <option value="AUTO">🤖 AUTO (Consigliato: Il motore sceglie in automatico)</option>
                             <option value="IT">🇮🇹 Italia (Nessuna VPN - Mercato Standard)</option>
                             <option value="DEST">🎯 Paese di Destinazione (Auto-Detect con VPN locale)</option>
                             <option value="US">🇺🇸 Stati Uniti (VPN USA - Mercato USD)</option>
@@ -378,6 +389,14 @@
                             <option value="DE">🇩🇪 Germania (VPN Germania)</option>
                             <option value="TR">🇹🇷 Turchia (VPN Turchia - Hub Medio Oriente)</option>
                         </select>
+                        <!-- Dynamic Recommendation Box -->
+                        <div class="mt-1.5 p-2 rounded-lg bg-indigo-950/40 border border-indigo-800/40 text-[11px] flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-1.5 text-zinc-300">
+                                <span class="text-indigo-400 font-bold">Consiglio:</span>
+                                <span x-text="recommendedPosText"></span>
+                            </div>
+                            <span x-show="query.vpn_country === 'AUTO'" class="text-[9px] font-mono font-bold bg-indigo-900/70 text-indigo-300 px-1.5 py-0.5 rounded border border-indigo-700/50">AUTO-ACTIVE</span>
+                        </div>
                         <p class="text-[10px] text-zinc-500 mt-1" x-text="t('vpnHint')">Simula l'acquisto dal Point of Sale estero per estrarre tariffe residenti o sconti valuta</p>
                     </div>
                 </div>
@@ -674,6 +693,48 @@
                 </div>
             </div>
 
+            <!-- Suggerimento Shift Date (Arbitraggio Calendario Flessibile) -->
+            <template x-if="dateShiftOpportunity">
+                <div class="mx-4 sm:mx-5 my-2.5 p-3 rounded-xl bg-gradient-to-r from-blue-950/60 via-indigo-950/50 to-zinc-900/60 border border-blue-500/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-md">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center font-bold text-base flex-shrink-0">
+                            💡
+                        </div>
+                        <div>
+                            <div class="text-xs font-bold text-white flex items-center gap-2">
+                                <span x-text="t('shiftTitle')">Suggerimento Shift Date (Arbitraggio Calendario)</span>
+                                <span class="text-[10px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-1.5 py-0.2 rounded font-mono font-bold" x-text="'-€' + dateShiftOpportunity.savings.toFixed(0) + ' (' + dateShiftOpportunity.percent + '%)'"></span>
+                            </div>
+                            <p class="text-[11px] text-zinc-300 mt-0.5">
+                                Partendo il <strong class="text-amber-400" x-text="dateShiftOpportunity.formattedDate"></strong> il prezzo scende da <span class="line-through text-zinc-400" x-text="'€' + dateShiftOpportunity.basePrice.toFixed(0)"></span> a <strong class="text-emerald-400" x-text="'€' + dateShiftOpportunity.bestPrice.toFixed(0)"></strong>.
+                            </p>
+                        </div>
+                    </div>
+                    <button type="button" @click="selectedDateFilter = dateShiftOpportunity.bestDate" 
+                            class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-bold transition-all flex-shrink-0 cursor-pointer shadow-sm">
+                        <span x-text="t('applyShift')">Filtra su questa data</span>
+                    </button>
+                </div>
+            </template>
+
+            <!-- Suggerimento Shift VPN per l'Acquisto -->
+            <template x-if="activeVpnSuggestion">
+                <div class="mx-4 sm:mx-5 my-2.5 p-3 rounded-xl bg-indigo-950/40 border border-indigo-600/50 flex items-center gap-3 shadow-md">
+                    <div class="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-300 flex items-center justify-center font-bold text-sm flex-shrink-0">
+                        🔒
+                    </div>
+                    <div class="flex-1">
+                        <div class="text-xs font-bold text-indigo-200 flex items-center gap-2">
+                            <span x-text="t('vpnShiftTitle')">Suggerimento Shift VPN per l'Acquisto</span>
+                            <span class="text-[9px] uppercase font-mono px-1.5 py-0.5 bg-indigo-900/80 text-indigo-300 rounded border border-indigo-700/60" x-text="'MERCATO: ' + activeVpnSuggestion.country"></span>
+                        </div>
+                        <p class="text-[11px] text-indigo-300/80 mt-0.5">
+                            La tariffa migliore trovata (€<span x-text="activeVpnSuggestion.price"></span>) appartiene al Point of Sale estero. <strong>Attiva la VPN su <span x-text="activeVpnSuggestion.country"></span></strong> prima di cliccare su ACQUIRE per evitare che il sito rilevi il tuo IP italiano e applichi la tariffa maggiorata.
+                        </p>
+                    </div>
+                </div>
+            </template>
+
             <!-- Client-Side Quick Filters (Time Window, Airport, and CSV Export) -->
             <div class="px-4 sm:px-5 py-2.5 border-b border-zinc-800/40 bg-zinc-950/20 flex flex-wrap items-center gap-4 text-xs">
                 <!-- Time Window Filter -->
@@ -931,7 +992,7 @@
                     adults: 1,
                     rooms: 1,
                     direct_flights_only: true,
-                    vpn_country: 'IT',
+                    vpn_country: 'AUTO',
                     min_stars: '',
                     max_price_eur: '',
                     max_distance_km: '',
@@ -995,6 +1056,11 @@
                             vpnHint: "Simula l'acquisto dal Point of Sale estero per estrarre tariffe residenti o sconti valuta",
                             vpnBadge: 'VPN Richiesta:',
                             activateVpn: 'Attiva VPN',
+                            swapBtn: 'Inverti Tratta',
+                            swapTitle: 'Inverti Origine e Destinazione',
+                            shiftTitle: 'Suggerimento Shift Date (Arbitraggio Calendario)',
+                            applyShift: 'Filtra su questa data',
+                            vpnShiftTitle: "Suggerimento Shift VPN per l'Acquisto",
                             systemActive: 'System Active • Redis AOF 24H',
                             reset: 'Reset',
                             history: 'Cronologia',
@@ -1108,6 +1174,11 @@
                             vpnHint: 'Simulate purchase from foreign Point of Sale to extract resident tariffs or FX discounts',
                             vpnBadge: 'VPN Required:',
                             activateVpn: 'Enable VPN',
+                            swapBtn: 'Swap Route',
+                            swapTitle: 'Swap Origin and Destination',
+                            shiftTitle: 'Date Shift Suggestion (Calendar Arbitrage)',
+                            applyShift: 'Filter to this date',
+                            vpnShiftTitle: 'VPN Shift Suggestion for Purchase',
                             systemActive: 'System Active • Redis AOF 24H',
                             reset: 'Reset',
                             history: 'History',
@@ -1434,6 +1505,72 @@
                     return Array.from(airports).sort();
                 },
 
+                swapLocations() {
+                    const o = this.query.origin;
+                    const d = this.query.destination;
+                    this.query.origin = d;
+                    this.query.destination = o;
+                    if (this.query.mode === 'COMBINED' && d && !o) {
+                        this.query.hotel_city = d;
+                    }
+                },
+
+                get recommendedPosText() {
+                    const dest = (this.query.destination || '').replace('.AIRPORT', '').replace('.CITY', '').trim().toUpperCase();
+                    const map = {
+                        'JFK': '🇺🇸 USA (Tariffa residente USD)', 'EWR': '🇺🇸 USA', 'MIA': '🇺🇸 USA', 'NYC': '🇺🇸 USA', 'LAX': '🇺🇸 USA',
+                        'LHR': '🇬🇧 UK (Mercato GBP)', 'LGW': '🇬🇧 UK', 'STN': '🇬🇧 UK', 'LON': '🇬🇧 UK',
+                        'BCN': '🇪🇸 Spagna (Mercato Iberico)', 'MAD': '🇪🇸 Spagna', 'VLC': '🇪🇸 Spagna',
+                        'WAW': '🇵🇱 Polonia (Sconto Est Europa)', 'KRK': '🇵🇱 Polonia',
+                        'BER': '🇩🇪 Germania', 'FRA': '🇩🇪 Germania', 'MUC': '🇩🇪 Germania',
+                        'IST': '🇹🇷 Turchia (Hub Lira/USD)', 'SAW': '🇹🇷 Turchia',
+                        'BGY': '🇮🇹 Italia (Nessuna VPN)', 'MXP': '🇮🇹 Italia', 'FCO': '🇮🇹 Italia', 'MIL': '🇮🇹 Italia'
+                    };
+                    if (dest && map[dest]) {
+                        return map[dest];
+                    }
+                    if (dest) {
+                        return 'Auto-detect su ' + dest + ' (Nessuna VPN se UE/IT)';
+                    }
+                    return 'Imposta destinazione per il consiglio automatico';
+                },
+
+                get dateShiftOpportunity() {
+                    if (!this.results || this.results.length === 0) return null;
+                    const days = this.matrixPriceDays;
+                    if (!days || days.length <= 1) return null;
+                    
+                    const initialDay = days.find(d => d.date === this.query.date_from) || days[0];
+                    const bestDay = days.find(d => d.is_best) || days[0];
+                    
+                    if (bestDay.date !== initialDay.date && initialDay.minPrice > bestDay.minPrice + 1) {
+                        const savings = initialDay.minPrice - bestDay.minPrice;
+                        const percent = Math.round((savings / initialDay.minPrice) * 100);
+                        return {
+                            baseDate: initialDay.date,
+                            bestDate: bestDay.date,
+                            basePrice: initialDay.minPrice,
+                            bestPrice: bestDay.minPrice,
+                            savings: savings,
+                            percent: percent,
+                            formattedDate: bestDay.formattedDate + ' (' + bestDay.dayOfWeek + ')'
+                        };
+                    }
+                    return null;
+                },
+
+                get activeVpnSuggestion() {
+                    if (!this.results || this.results.length === 0) return null;
+                    const best = this.results.find(d => d.is_best) || this.results[0];
+                    if (best && best.required_vpn_country && best.required_vpn_country !== 'IT') {
+                        return {
+                            country: best.required_vpn_country,
+                            price: best.price_eur.toFixed(2)
+                        };
+                    }
+                    return null;
+                },
+
                 exportCSV() {
                     const list = this.filteredResults;
                     if (!list || list.length === 0) return;
@@ -1474,7 +1611,7 @@
                         adults: 1,
                         rooms: 1,
                         direct_flights_only: true,
-                        vpn_country: 'IT',
+                        vpn_country: 'AUTO',
                         min_stars: '',
                         max_price_eur: '',
                         max_distance_km: '',

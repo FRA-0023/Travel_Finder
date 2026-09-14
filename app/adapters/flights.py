@@ -207,9 +207,10 @@ class FlightAdapter:
         query: SearchQuery,
         redis_client=None
     ) -> list[TravelDeal]:
-        raw_vpn = getattr(query, "vpn_country", "IT") or "IT"
+        raw_vpn = getattr(query, "vpn_country", "AUTO") or "AUTO"
         dest_clean = destination.replace(".AIRPORT", "").replace(".CITY", "").strip().upper()
-        active_vpn = AIRPORT_TO_COUNTRY.get(dest_clean, "IT") if raw_vpn.upper() == "DEST" else (raw_vpn.upper() if raw_vpn.upper() in POS_CONFIG else "IT")
+        active_pos = AIRPORT_TO_COUNTRY.get(dest_clean, "IT") if raw_vpn.upper() in ("AUTO", "DEST") else raw_vpn.upper()
+        active_vpn = active_pos if active_pos in POS_CONFIG else "IT"
 
         if not settings.rapidapi_key:
             await asyncio.sleep(0.1)

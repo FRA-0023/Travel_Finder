@@ -395,7 +395,7 @@ def test_geo_arbitrage_vpn_selection():
 
     # 1. Verify SearchQuery vpn_country default and custom values
     q_default = SearchQuery(mode="FLIGHT_ONLY", origin="BGY", destination="STN", date_from="2026-11-10")
-    assert q_default.vpn_country == "IT"
+    assert q_default.vpn_country == "AUTO"
 
     q_us = SearchQuery(mode="FLIGHT_ONLY", origin="BGY", destination="JFK", date_from="2026-11-10", vpn_country="US")
     assert q_us.vpn_country == "US"
