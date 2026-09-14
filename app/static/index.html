@@ -834,7 +834,23 @@
                                 </td>
 
                                 <td class="px-5 py-4 text-xs font-mono-num text-zinc-300">
-                                    <span x-text="deal.departure_time ? deal.departure_time + ' dep' : 'Check-in'"></span>
+                                    <div class="space-y-1">
+                                        <div x-show="deal.departure_time" class="flex items-center gap-1.5 text-zinc-200">
+                                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-950/80 text-blue-400 border border-blue-800/40">AND</span>
+                                            <span class="font-semibold" x-text="deal.departure_time"></span>
+                                        </div>
+                                        <div x-show="deal.return_departure_time" class="flex items-center gap-1.5 text-zinc-200">
+                                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-950/80 text-indigo-400 border border-indigo-800/40">RIT</span>
+                                            <span class="font-semibold" x-text="deal.return_departure_time"></span>
+                                        </div>
+                                        <div x-show="deal.deal_type === 'package' && deal.package_details" class="text-[10px] text-zinc-400 flex items-center gap-1 pt-0.5">
+                                            <span>🏨</span>
+                                            <span x-text="deal.package_details.nights + ' ' + (deal.package_details.nights > 1 ? 'Notti' : 'Notte')"></span>
+                                        </div>
+                                        <div x-show="deal.deal_type === 'accommodation'" class="text-zinc-400 text-xs flex items-center gap-1">
+                                            <span>🏨 Check-in</span>
+                                        </div>
+                                    </div>
                                 </td>
 
                                 <td class="px-5 py-4 text-right font-mono-num">
@@ -849,7 +865,7 @@
 
                                 <td class="px-5 py-4 text-center">
                                     <template x-if="deal.deal_type === 'package' && deal.package_details">
-                                        <div class="flex flex-col gap-1.5 min-w-[145px]">
+                                        <div class="flex flex-col gap-1.5 min-w-[155px]">
                                             <a :href="deal.package_details.flight_link" target="_blank"
                                                class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-[11px] font-bold text-blue-200 bg-blue-900/40 hover:bg-blue-800/70 rounded-lg transition-all border border-blue-700/60 hover:border-blue-500 shadow-sm"
                                                :aria-label="t('voloBtn')">
@@ -863,18 +879,20 @@
                                                     <span x-text="t('voloRitorno') || 'RITORNO'">RITORNO (0% OTA)</span>
                                                 </a>
                                             </template>
-                                            <div class="flex items-center gap-1.5">
+                                            <div class="grid grid-cols-2 gap-1.5">
                                                 <a :href="deal.package_details.hotel_link" target="_blank"
-                                                   class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-[11px] font-bold text-emerald-200 bg-emerald-900/40 hover:bg-emerald-800/70 rounded-lg transition-all border border-emerald-700/60 hover:border-emerald-500 shadow-sm flex-1"
-                                                   :aria-label="t('hotelBtn')">
-                                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-                                                    <span x-text="t('hotelBtn')">HOTEL (BOOKING)</span>
+                                                   class="inline-flex items-center justify-center gap-1 px-2 py-1.5 text-[11px] font-bold text-emerald-200 bg-emerald-950/60 hover:bg-emerald-800/70 rounded-lg transition-all border border-emerald-700/60 hover:border-emerald-500 shadow-sm"
+                                                   :title="t('hotelBtn')">
+                                                    <svg class="w-3 h-3 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                                                    <span>Booking</span>
+                                                    <span class="text-[8px] bg-emerald-800/80 text-emerald-200 px-1 py-0.2 rounded ml-0.5 font-sans" :title="query.adults >= 3 ? 'Tariffa hotel verificata' : 'Consigliato (Miglior tariffa verificata)'" x-text="query.adults >= 3 ? 'Verificato' : 'Top'"></span>
                                                 </a>
                                                 <a x-show="deal.airbnb_deep_link" :href="deal.airbnb_deep_link" target="_blank"
-                                                   class="inline-flex items-center justify-center gap-1 px-2 py-1.5 text-[10px] font-bold text-rose-300 bg-rose-950/40 hover:bg-rose-900/60 rounded-lg border border-rose-800/50 hover:border-rose-600 transition-all shadow-sm"
+                                                   class="inline-flex items-center justify-center gap-1 px-2 py-1.5 text-[11px] font-bold text-rose-200 bg-rose-950/60 hover:bg-rose-800/70 rounded-lg border border-rose-700/60 hover:border-rose-500 transition-all shadow-sm"
                                                    :title="t('airbnbBenchmarkTitle')">
-                                                    <svg class="w-2.5 h-2.5 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+                                                    <svg class="w-3 h-3 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
                                                     <span>Airbnb</span>
+                                                    <span class="text-[8px] bg-rose-800/80 text-rose-200 px-1 py-0.2 rounded ml-0.5 font-sans" :title="query.adults >= 3 ? 'Consigliato per 3+ ospiti (Appartamento)' : 'Benchmark appartamenti privati'" x-text="query.adults >= 3 ? 'Top 3+p' : 'Bench'"></span>
                                                 </a>
                                             </div>
                                             <div x-show="deal.required_vpn_country && deal.required_vpn_country !== 'IT'" class="text-[10px] text-indigo-400 font-medium mt-0.5 flex items-center justify-center gap-1">
@@ -883,21 +901,36 @@
                                         </div>
                                     </template>
                                     <template x-if="deal.deal_type !== 'package'">
-                                        <div class="flex flex-col gap-1.5 min-w-[130px]">
-                                            <a :href="deal.deep_link" target="_blank" class="inline-flex items-center justify-center px-4 py-2 text-xs font-bold text-zinc-200 bg-zinc-800 hover:bg-zinc-700 hover:text-white rounded-lg transition-all border border-zinc-700 hover:border-zinc-500"
-                                               :class="deal.is_best ? 'bg-amber-600/20 border-amber-500/50 hover:bg-amber-600/40 hover:border-amber-400 text-amber-200' : ''">
-                                                <span x-text="deal.trip_type === 'round_trip' ? (t('voloAndata') || 'ANDATA (0% OTA)') : (deal.deal_type === 'accommodation' ? t('hotelBtn') : t('acquireBtn'))">ACQUIRE</span>
-                                            </a>
-                                            <a x-show="deal.airbnb_deep_link" :href="deal.airbnb_deep_link" target="_blank"
-                                               class="inline-flex items-center justify-center gap-1 px-2.5 py-1 text-[10px] font-bold text-rose-300 bg-rose-950/30 hover:bg-rose-900/60 rounded-lg border border-rose-800/50 hover:border-rose-600 transition-all shadow-sm"
-                                               :title="t('airbnbBenchmarkTitle')">
-                                                <svg class="w-3 h-3 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-                                                <span x-text="t('airbnbBtn')">Benchmark Airbnb</span>
-                                            </a>
-                                            <template x-if="deal.trip_type === 'round_trip' && deal.return_deep_link">
-                                                <a :href="deal.return_deep_link" target="_blank" class="inline-flex items-center justify-center px-3 py-1.5 text-xs font-bold text-indigo-200 bg-indigo-900/40 hover:bg-indigo-800/70 rounded-lg transition-all border border-indigo-700/60 hover:border-indigo-500">
-                                                    <span x-text="t('voloRitorno') || 'RITORNO (0% OTA)'">RITORNO (0% OTA)</span>
-                                                </a>
+                                        <div class="flex flex-col gap-1.5 min-w-[155px]">
+                                            <template x-if="deal.deal_type === 'accommodation'">
+                                                <div class="grid grid-cols-2 gap-1.5">
+                                                    <a :href="deal.deep_link" target="_blank"
+                                                       class="inline-flex items-center justify-center gap-1 px-2.5 py-2 text-xs font-bold text-emerald-200 bg-emerald-950/60 hover:bg-emerald-800/70 rounded-lg transition-all border border-emerald-700/60 hover:border-emerald-500 shadow-sm">
+                                                        <svg class="w-3 h-3 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                                                        <span>Booking</span>
+                                                        <span class="text-[9px] bg-emerald-800/80 text-emerald-200 px-1 py-0.2 rounded font-mono">€<span x-text="deal.price_eur.toFixed(0)"></span></span>
+                                                    </a>
+                                                    <a x-show="deal.airbnb_deep_link" :href="deal.airbnb_deep_link" target="_blank"
+                                                       class="inline-flex items-center justify-center gap-1 px-2.5 py-2 text-xs font-bold text-rose-200 bg-rose-950/60 hover:bg-rose-800/70 rounded-lg border border-rose-700/60 hover:border-rose-500 transition-all shadow-sm"
+                                                       :title="t('airbnbBenchmarkTitle')">
+                                                        <svg class="w-3 h-3 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+                                                        <span>Airbnb</span>
+                                                        <span class="text-[8px] bg-rose-800/80 text-rose-200 px-1 py-0.2 rounded font-sans">Bench</span>
+                                                    </a>
+                                                </div>
+                                            </template>
+                                            <template x-if="deal.deal_type === 'flight'">
+                                                <div class="flex flex-col gap-1.5">
+                                                    <a :href="deal.deep_link" target="_blank" class="inline-flex items-center justify-center px-4 py-2 text-xs font-bold text-zinc-200 bg-zinc-800 hover:bg-zinc-700 hover:text-white rounded-lg transition-all border border-zinc-700 hover:border-zinc-500"
+                                                       :class="deal.is_best ? 'bg-amber-600/20 border-amber-500/50 hover:bg-amber-600/40 hover:border-amber-400 text-amber-200' : ''">
+                                                        <span x-text="deal.trip_type === 'round_trip' ? (t('voloAndata') || 'ANDATA (0% OTA)') : t('acquireBtn')">ACQUIRE</span>
+                                                    </a>
+                                                    <template x-if="deal.trip_type === 'round_trip' && deal.return_deep_link">
+                                                        <a :href="deal.return_deep_link" target="_blank" class="inline-flex items-center justify-center px-3 py-1.5 text-xs font-bold text-indigo-200 bg-indigo-900/40 hover:bg-indigo-800/70 rounded-lg transition-all border border-indigo-700/60 hover:border-indigo-500">
+                                                            <span x-text="t('voloRitorno') || 'RITORNO (0% OTA)'">RITORNO (0% OTA)</span>
+                                                        </a>
+                                                    </template>
+                                                </div>
                                             </template>
                                             <div x-show="deal.required_vpn_country && deal.required_vpn_country !== 'IT'" class="text-[10px] text-indigo-400 font-medium mt-0.5 flex items-center justify-center gap-1">
                                                 <span x-text="t('activateVpn') + ' ' + deal.required_vpn_country"></span>
@@ -949,30 +982,31 @@
                             <div class="pt-2 border-t border-zinc-800/60">
                                 <template x-if="deal.deal_type === 'package' && deal.package_details">
                                     <div class="flex flex-col gap-1.5">
-                                        <div class="grid grid-cols-2 gap-2">
+                                        <div class="flex flex-col gap-1.5">
                                             <a :href="deal.package_details.flight_link" target="_blank"
-                                               class="inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-bold text-blue-200 bg-blue-900/40 hover:bg-blue-800/60 rounded-lg border border-blue-700/50">
-                                                <span x-text="deal.package_details.return_flight_link ? (t('voloAndata') || 'ANDATA') : t('voloBtn')">VOLO (0%)</span>
+                                               class="w-full inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-bold text-blue-200 bg-blue-900/40 hover:bg-blue-800/60 rounded-lg border border-blue-700/50">
+                                                <span x-text="deal.package_details.is_round_trip ? (t('voloAndata') || 'ANDATA (0% OTA)') : t('voloBtn')">VOLO (0% OTA)</span>
                                             </a>
+                                            <template x-if="deal.package_details.return_flight_link">
+                                                <a :href="deal.package_details.return_flight_link" target="_blank"
+                                                   class="w-full inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-bold text-indigo-200 bg-indigo-900/40 hover:bg-indigo-800/60 rounded-lg border border-indigo-700/50">
+                                                    <span x-text="t('voloRitorno') || 'RITORNO (0% OTA)'">RITORNO (0% OTA)</span>
+                                                </a>
+                                            </template>
+                                        </div>
+                                        <div class="grid grid-cols-2 gap-1.5 pt-0.5">
                                             <a :href="deal.package_details.hotel_link" target="_blank"
-                                               class="inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-bold text-emerald-200 bg-emerald-900/40 hover:bg-emerald-800/60 rounded-lg border border-emerald-700/50">
-                                                <span x-text="t('hotelBtn')">HOTEL</span>
+                                               class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-bold text-emerald-200 bg-emerald-950/60 hover:bg-emerald-800/70 rounded-lg border border-emerald-700/60">
+                                                <span>Booking</span>
+                                                <span class="text-[9px] bg-emerald-800/80 px-1 py-0.2 rounded font-sans" x-text="query.adults >= 3 ? 'Verificato' : 'Top'"></span>
                                             </a>
-                                        </div>
-                                        <div x-show="deal.airbnb_deep_link" class="pt-0.5">
-                                            <a :href="deal.airbnb_deep_link" target="_blank"
-                                               class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1 text-xs font-bold text-rose-300 bg-rose-950/30 hover:bg-rose-900/50 rounded-lg border border-rose-800/40"
+                                            <a x-show="deal.airbnb_deep_link" :href="deal.airbnb_deep_link" target="_blank"
+                                               class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-bold text-rose-200 bg-rose-950/60 hover:bg-rose-800/70 rounded-lg border border-rose-700/60"
                                                :title="t('airbnbBenchmarkTitle')">
-                                                <svg class="w-3 h-3 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-                                                <span x-text="t('airbnbBtn')">Benchmark Airbnb</span>
+                                                <span>Airbnb</span>
+                                                <span class="text-[9px] bg-rose-800/80 px-1 py-0.2 rounded font-sans" x-text="query.adults >= 3 ? 'Top 3+p' : 'Bench'"></span>
                                             </a>
                                         </div>
-                                        <template x-if="deal.package_details.return_flight_link">
-                                            <a :href="deal.package_details.return_flight_link" target="_blank"
-                                               class="w-full inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-bold text-indigo-200 bg-indigo-900/40 hover:bg-indigo-800/60 rounded-lg border border-indigo-700/50">
-                                                <span x-text="t('voloRitorno') || 'RITORNO (0% OTA)'">RITORNO (0% OTA)</span>
-                                            </a>
-                                        </template>
                                         <div x-show="deal.required_vpn_country && deal.required_vpn_country !== 'IT'" class="text-[10px] text-indigo-400 font-medium mt-1 text-center">
                                             <span x-text="t('activateVpn') + ' ' + deal.required_vpn_country"></span>
                                         </div>
@@ -980,23 +1014,35 @@
                                 </template>
                                 <template x-if="deal.deal_type !== 'package'">
                                     <div class="flex flex-col gap-1.5">
-                                        <a :href="deal.deep_link" target="_blank"
-                                           class="w-full inline-flex items-center justify-center px-4 py-2 text-xs font-bold text-zinc-200 bg-zinc-800 hover:bg-zinc-700 rounded-lg border border-zinc-700"
-                                           x-text="deal.trip_type === 'round_trip' ? (t('voloAndata') || 'ANDATA (0% OTA)') : (deal.deal_type === 'accommodation' ? t('hotelBtn') : t('acquireBtn'))">
-                                            ACQUIRE
-                                        </a>
-                                        <a x-show="deal.airbnb_deep_link" :href="deal.airbnb_deep_link" target="_blank"
-                                           class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1 text-xs font-bold text-rose-300 bg-rose-950/30 hover:bg-rose-900/50 rounded-lg border border-rose-800/40"
-                                           :title="t('airbnbBenchmarkTitle')">
-                                            <svg class="w-3 h-3 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-                                            <span x-text="t('airbnbBtn')">Benchmark Airbnb</span>
-                                        </a>
-                                        <template x-if="deal.trip_type === 'round_trip' && deal.return_deep_link">
-                                            <a :href="deal.return_deep_link" target="_blank"
-                                               class="w-full inline-flex items-center justify-center px-3 py-1.5 text-xs font-bold text-indigo-200 bg-indigo-900/40 hover:bg-indigo-800/60 rounded-lg border border-indigo-700/50"
-                                               x-text="t('voloRitorno') || 'RITORNO (0% OTA)'">
-                                                RITORNO (0% OTA)
-                                            </a>
+                                        <template x-if="deal.deal_type === 'accommodation'">
+                                            <div class="grid grid-cols-2 gap-1.5">
+                                                <a :href="deal.deep_link" target="_blank"
+                                                   class="inline-flex items-center justify-center gap-1 px-2.5 py-2 text-xs font-bold text-emerald-200 bg-emerald-950/60 hover:bg-emerald-800/70 rounded-lg border border-emerald-700/60">
+                                                    <span>Booking</span>
+                                                    <span class="text-[9px] bg-emerald-800/80 text-emerald-200 px-1 py-0.2 rounded font-mono">€<span x-text="deal.price_eur.toFixed(0)"></span></span>
+                                                </a>
+                                                <a x-show="deal.airbnb_deep_link" :href="deal.airbnb_deep_link" target="_blank"
+                                                   class="inline-flex items-center justify-center gap-1 px-2.5 py-2 text-xs font-bold text-rose-200 bg-rose-950/60 hover:bg-rose-800/70 rounded-lg border border-rose-700/60"
+                                                   :title="t('airbnbBenchmarkTitle')">
+                                                    <span>Airbnb</span>
+                                                    <span class="text-[8px] bg-rose-800/80 text-rose-200 px-1 py-0.2 rounded font-sans">Bench</span>
+                                                </a>
+                                            </div>
+                                        </template>
+                                        <template x-if="deal.deal_type === 'flight'">
+                                            <div class="flex flex-col gap-1.5">
+                                                <a :href="deal.deep_link" target="_blank"
+                                                   class="w-full inline-flex items-center justify-center px-4 py-2 text-xs font-bold text-zinc-200 bg-zinc-800 hover:bg-zinc-700 rounded-lg border border-zinc-700"
+                                                   x-text="deal.trip_type === 'round_trip' ? (t('voloAndata') || 'ANDATA (0% OTA)') : t('acquireBtn')">
+                                                    ACQUIRE
+                                                </a>
+                                                <template x-if="deal.trip_type === 'round_trip' && deal.return_deep_link">
+                                                    <a :href="deal.return_deep_link" target="_blank"
+                                                       class="w-full inline-flex items-center justify-center px-3 py-1.5 text-xs font-bold text-indigo-200 bg-indigo-900/40 hover:bg-indigo-800/60 rounded-lg border border-indigo-700/50">
+                                                        <span x-text="t('voloRitorno') || 'RITORNO (0% OTA)'">RITORNO (0% OTA)</span>
+                                                    </a>
+                                                </template>
+                                            </div>
                                         </template>
                                         <div x-show="deal.required_vpn_country && deal.required_vpn_country !== 'IT'" class="text-[10px] text-indigo-400 font-medium mt-1 text-center">
                                             <span x-text="t('activateVpn') + ' ' + deal.required_vpn_country"></span>
