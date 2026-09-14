@@ -17,10 +17,10 @@ jobs:
           - 6379:6379
 
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v4
     
     - name: Set up Python 3.11
-      uses: actions/setup-python@v4
+      uses: actions/setup-python@v5
       with:
         python-version: "3.11"
         cache: 'pip'
@@ -36,5 +36,6 @@ jobs:
         RAPIDAPI_KEY: ${{ secrets.RAPIDAPI_KEY }}
         PROXY_URL: ${{ secrets.PROXY_URL }}
         REDIS_HOST: localhost
+        PYTHONPATH: .
       run: |
-        pytest app/tests/ -v
+        python -m pytest app/tests/ -v
