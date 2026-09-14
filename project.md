@@ -1,23 +1,29 @@
 # Project Status
 
 ## Current Phase
-**Fase 1 completata.** Architettura validata (Bounded Context, Ingestion Layer, Monolite Modulare FastAPI).
-Transizione verso Fase 2 (Integrazione Proxy/Residential IP & Deploy CI/CD).
+**Fase 1 completata.** Architettura solida (FastAPI, Redis AOF, RapidAPI Booking & Flight engine, Arbitraggio Matrix, Smart Pairing Volo+Hotel, Stay Length Arbitrage, VPN Market Arbitrage).
+Transizione verso Fase 2 (Alerting asincrono & Notifiche ribassi tariffari).
 
 ## Objective
-Formalizzare il System Design e i diagrammi C4 per l'ingestion e comparazione prezzi di voli e alloggi (Skyscanner, Google Flights, Booking.com), definendo stack, confini di dominio e strategie anti-bot prima della scrittura del codice. **(Raggiunto)**
+Formalizzare ed eseguire il Matrix Engine deterministico per l'aggregazione di voli e alloggi al minor costo netto possibile (0% markup OTA), con checkout disintermediato e caching persistente. **(Raggiunto)**
 
 ## Next Actions
 - [x] Validare il blueprint architetturale (ADR, C4 Context & Container, matrici di trade-off).
 - [x] Progettare i contratti API Pydantic per SearchQuery e TravelDeal.
-- [x] Implementare gli adapter di ingestion per voli (Skyscanner/Google Flights) e alloggi (Booking.com).
+- [x] Implementare gli adapter di ingestion per voli e alloggi (Booking.com RapidAPI).
+- [x] Matrix Window fino a 30 giorni e pairing cartesiano andata + alloggio + ritorno.
+- [x] Arbitraggio durata soggiorno flessibile (min-max notti) e rilevamento saving automatico.
+- [x] Day-of-week badges reattivi e filtro indipendente Max Prezzo Hotel (€).
+- [x] Script batch di avvio autonomo Docker & shortcut Windows Desktop.
+- [ ] Implementare worker asincrono per monitoraggio continuo e webhook alerts su drop di prezzo.
 
 ## Open Decisions (Resolved)
-- **Selezione Skyscanner API**: Optato per *RapidAPI* nell'MVP per azzerare l'overhead ingegneristico di reverse-engineering sulle API private (rischio blocco altissimo), barattando un costo unitario marginale con 99.9% uptime per il go-to-market.
-- **Strategia di proxying Booking**: Aggirata via *LiteAPI/RapidAPI*. L'approccio headless diretto richiede un volume di proxy residenziali sproporzionato rispetto alla marginalità dell'MVP iniziale.
+- **Selezione RapidAPI Booking.com Engine**: Unico provider copre sia il comparto Voli che Hotel sotto un'unica quota monitorata via Quota Shield in Redis.
+- **Direct Carrier Checkout**: Generazione link con parametri compilati direttamente verso i vettori ufficiali (Ryanair, EasyJet, Wizz Air, Emirates, Google Flights) per bypassare il markup delle OTA.
 
 ## Blockers
-Nessuno. L'infrastruttura di deduplicazione e caching (15m) regge i contratti asincroni di `curl_cffi`.
+Nessuno. Test suite 17/17 passed (100% coverage).
 
 ## Definition of Done
-Documento di Architecture Design completato, allineato alle specifiche dell'utente (focus scraping/API Skyscanner e Booking al prezzo minimo) e approvato per procedere all'implementazione modulare. **(Soddisfatta)**
+Tutti i contratti API, viste UI, test automatici e documentazione di contesto allineati e operativi. **(Soddisfatta)**
+

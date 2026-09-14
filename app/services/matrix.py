@@ -157,10 +157,11 @@ def generate_combined_packages(deals: list[TravelDeal], query: SearchQuery) -> l
                 if fl.trip_type == "round_trip" and fl_nights != ht_nights:
                     continue
 
+                if query.max_price_hotel_eur and ht.price_eur > query.max_price_hotel_eur:
+                    continue
+
                 pkg_nights = ht_nights if fl.trip_type == "round_trip" else ht_nights
                 tot_price = round(fl.price_eur + ht.price_eur, 2)
-                if query.max_price_eur and tot_price > query.max_price_eur:
-                    continue
 
                 pkg_id = f"PKG_{dt}_{pkg_nights}N_{fl.id}_{ht.id}"
                 f_ctx = fl.matrix_context.split(" | ")[-1] if " | " in (fl.matrix_context or "") else (fl.flight_number or "Flight")

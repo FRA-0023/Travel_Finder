@@ -22,12 +22,13 @@ def get_query_signature(q: dict | SearchQuery) -> str:
     direct = 1 if data.get("direct_flights_only", True) else 0
     stars = data.get("min_stars") or 0
     max_p = int(data.get("max_price_eur") or 0)
+    max_ph = int(data.get("max_price_hotel_eur") or 0)
     max_d = int((data.get("max_distance_km") or 0) * 10)
     bf = 1 if data.get("breakfast_included") else 0
     bed = (data.get("bed_type") or "").lower()
     fac_list = data.get("facilities") or []
     fac = "-".join(sorted([f.lower().strip() for f in fac_list]))
-    return f"{m}:{tt}:{orig}:{dest}:{city}:{d_from}:{d_to}:N{nights}-{max_nights}:A{adults}:R{rooms}:D{direct}:S{stars}:P{max_p}:DK{max_d}:BF{bf}:BT{bed}:F{fac}"
+    return f"{m}:{tt}:{orig}:{dest}:{city}:{d_from}:{d_to}:N{nights}-{max_nights}:A{adults}:R{rooms}:D{direct}:S{stars}:P{max_p}:PH{max_ph}:DK{max_d}:BF{bf}:BT{bed}:F{fac}"
 
 def record_search_history(redis_client, query: SearchQuery, deals: list, max_items: int = 50):
     try:

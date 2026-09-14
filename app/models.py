@@ -16,6 +16,7 @@ class SearchQuery(BaseModel):
     # Filtri Hotel
     min_stars: Optional[int] = None
     max_price_eur: Optional[float] = None
+    max_price_hotel_eur: Optional[float] = None
     max_distance_km: Optional[float] = None
     breakfast_included: bool = False
     bed_type: Optional[str] = None  # double, twin, single

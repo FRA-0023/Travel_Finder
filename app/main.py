@@ -90,6 +90,7 @@ async def search(query: SearchQuery, save_history: bool = True, force_live: bool
         d_flag = 1 if getattr(atomic_q, "direct_flights_only", True) else 0
         tt_flag = getattr(atomic_q, "trip_type", "ONEWAY")
         m_flag = int(atomic_q.max_price_eur or 0)
+        mh_flag = int(atomic_q.max_price_hotel_eur or 0)
         s_flag = atomic_q.min_stars or 0
         dk_flag = int(atomic_q.max_distance_km * 10) if atomic_q.max_distance_km else 0
         bf_flag = 1 if atomic_q.breakfast_included else 0
@@ -101,7 +102,7 @@ async def search(query: SearchQuery, save_history: bool = True, force_live: bool
         cache_key = (
             f"search:v7:{atomic_q.mode}:{tt_flag}:{atomic_q.origin or 'ANY'}:{atomic_q.destination or 'ANY'}:{hc_flag}:"
             f"VPN{vpn_flag}:{atomic_q.date_from}:N{atomic_q.nights}:A{atomic_q.adults}:R{atomic_q.rooms}:"
-            f"D{d_flag}:M{m_flag}:S{s_flag}:DK{dk_flag}:BF{bf_flag}:BT{bt_flag}:F{fac_flag}"
+            f"D{d_flag}:M{m_flag}:MH{mh_flag}:S{s_flag}:DK{dk_flag}:BF{bf_flag}:BT{bt_flag}:F{fac_flag}"
         )
 
         cached_data = None if force_live else redis_client.get(cache_key)

@@ -143,7 +143,8 @@ class AccommodationAdapter:
                     if not name or price <= 0:
                         continue
                     
-                    if query.max_price_eur and price > query.max_price_eur:
+                    hotel_budget = query.max_price_hotel_eur if query.max_price_hotel_eur is not None else (query.max_price_eur if query.mode == "ACCOMMODATION_ONLY" else None)
+                    if hotel_budget and price > hotel_budget:
                         continue
 
                     raw_dist = hotel.get("distance_to_cc") or hotel.get("distance")

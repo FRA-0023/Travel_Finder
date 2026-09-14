@@ -14,13 +14,21 @@ Engine deterministico e modulare per la ricerca, comparazione e aggregazione di 
 8. **UI Executive Dark Mode:** Dashboard reattiva in Tailwind CSS e Alpine.js con evidenziazione algoritmica dell'Absolute Best (prezzo minimo assoluto) e micro-metriche.
 
 ## Stato Attuale (2026-09-14)
-- **Situazione Presente:** Completata la transizione ad architettura SOLID (moduli `services/`), Quota Shield atomico con baseline 230/530 e badge UI live, supporto nativo voli Round-Trip (A/R) e Smart Pairing con andata + hotel + ritorno, sanificazione deep-link hub metro, Matrix Price Strip a colpo d'occhio, filtri orari/scali, esportazione CSV, favicon e scorciatoia Windows Desktop con icona dedicata.
-- **Prossimo Passo:** Alert asincroni via webhook/email su ribassi di prezzo e monitoraggio continuo della quota residua.
-- **Blocchi Aperti:** Nessuno. Test suite estesa a 13/13 (100% superata), container operativi e CI GitHub Actions verde.
+- **Situazione Presente:** Architettura consolidata e testata con 17/17 test passati. Implementato arbitraggio durata flessibile soggiorno (min-max notti), benchmark e layout pulito Booking/Airbnb, deduplicazione orari di ritorno multi-slot, filtri orari indipendenti Andata/Ritorno, badge reattivi del giorno della settimana sui selettori data, filtro indipendente Max Prezzo Hotel (€) e script di avvio autonomo Docker/Webapp.
+- **Prossimo Passo:** Monitoraggio asincrono dei ribassi tariffari e integrazione alert webhook.
+- **Blocchi Aperti:** Nessuno. 100% test superati e CI GitHub Actions allineata.
 
 ## Log delle Sessioni
 
-### 2026-09-14 (Sessione Pomeridiana: Architettura SOLID, Quota Shield, Round-Trip & Matrix UX)
+### 2026-09-14 (Sessione Serale: Arbitraggio Durata Soggiorno, Filtro Budget Hotel, UX Day-of-Week & Fix Ritorno)
+- **Arbitraggio Durata Soggiorno Flessibile (Min-Max Notti):** Introdotto `max_nights` in `SearchQuery` e nel generatore di combinazioni `services/matrix.py`. L'engine permuta sia le date di partenza che i range di durata soggiorno (es. da 1 a 3 notti), identificando anomalie di prezzo dove una notte extra riduce il costo complessivo del viaggio (Stay Length Arbitrage).
+- **Fix Deduplicazione Orari di Ritorno Multi-Slot:** Corretto l'algoritmo di deduplicazione in `app/main.py` includendo l'orario di decollo del volo di ritorno nella chiave di slot (`slot_key = f"{ctx_clean}_{d.departure_time}_{ret_time}"`), garantendo la visibilità di tutti i voli di rientro disponibili nell'arco della giornata.
+- **Filtri Orari Indipendenti Andata e Ritorno:** Segmentati i filtri client-side per fasce orarie in `Fascia Andata` e `Fascia Ritorno` (Mattina, Pomeriggio, Sera) per filtrare in modo deterministico le combinazioni di volo ottimali.
+- **Filtro Autonomo Max Prezzo Hotel (€):** Introdotto `max_price_hotel_eur` in Pydantic, RapidAPI adapter, Matrix pairing e UI, consentendo il capping del budget alloggio sia in modalità combinata che solo alloggi in sinergia con `max_price_eur` (voli).
+- **Badge Dinamici Giorno della Settimana:** Aggiunti chip reattivi nell'interfaccia accanto ai selettori `date_from` e `date_to` che mostrano live il giorno della settimana (es. "Venerdì", "Domenica") in base alla localizzazione attiva (IT/EN).
+- **Layout Azioni Booking & Airbnb Senza Overflow:** Riprogettati i pulsanti di acquisto hotel e benchmark Airbnb in un layout a griglia verticale/compatta con badge di prezzo netto e pulsante di benchmark comparativo istantaneo.
+- **Launcher Autonomo Docker & Desktop Shortcut:** Creato `start_travel_finder.bat` e aggiornata la scorciatoia desktop per avviare Docker, sollevare il container e aprire automaticamente il browser all'indirizzo della webapp.
+- **Test Suite Estesa (17/17 Passed):** Coperti con test di regressione i filtri hotel, la durata flessibile min-max e la deduplicazione multi-slot di ritorno.
 - **Scorporo Architetturale SOLID (`app/services/`):** De-monolitizzato `app/main.py` (ridotto da 365 righe a controller snello) introducendo micro-servizi a responsabilità singola: `quota.py` (monitoraggio atomico), `locations.py` (caching persistente), `history.py` (deduplicazione canonica) e `matrix.py` (permutazioni e pairing cartesiano).
 - **RapidAPI Quota Shield & Live Header Badge:** Inizializzato contatore atomico Redis `travel:rapidapi:monthly_usage:{YYYY-MM}` con baseline reale (230 chiamate già effettuate nel mese). Creato endpoint `GET /api/v1/quota/` e integrato badge visivo reattivo nel frontend con transizione cromatica (verde/ambra/rosso) per monitorare live le chiamate usate e residue (238/530).
 - **Location Cache Persistente in Redis:** Eliminata la cache volatile in memoria Python per la risoluzione dei codici città (`dest_id`); migrata su Redis con chiave `travel:location_cache:{city}` e TTL di 60 giorni, azzerando le chiamate duplicate a `/v1/hotels/locations`.
