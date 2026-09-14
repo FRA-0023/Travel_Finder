@@ -57,14 +57,19 @@ All search states and multi-date matrices are persisted in an append-only Redis 
 
 ## ⚙️ Core Technical Modules & Capabilities
 
-### Module Architecture
-- **API Gateway & History Orchestrator ([pp/main.py](app/main.py)):** Asynchronous FastAPI controller managing search queries, atomic matrix permutations, query deduplication signatures (get_query_signature), and Redis persistence across flight, accommodation, and smart-pairing modes.
-- **Flight Adapter & Deep-Link Engine ([pp/adapters/flights.py](app/adapters/flights.py)):** Interrogates RapidAPI Booking.com flight endpoints, enforces strict direct-flight filtering (direct_flights_only), parses metro hubs (MIL -> MIL.CITY), and constructs zero-markup deep-links to carrier engines.
-- **Accommodation Adapter ([pp/adapters/accommodations.py](app/adapters/accommodations.py)):** Resolves destination IDs, queries live availability across dynamically generated check-in/check-out dates, handles rich hotel facets (stars, breakfast, distance to center, bed types), and generates direct Booking.com checkout links.
-- **Pydantic Validation Contracts ([pp/models.py](app/models.py)):** Strongly-typed request/response models (SearchQuery, TravelDeal) enforcing data hygiene between frontend inputs and engine operations.
-- **Settings & Environment Isolation ([pp/config.py](app/config.py)):** Centralized environment configuration loader with Zero-Trust secrets hygiene.
-- **Responsive Web Dashboard ([pp/static/index.html](app/static/index.html)):** Ultra-dense, 90% scaled UI built with Alpine.js and Tailwind CSS featuring dark mode, dual-language internationalization (IT/EN), interactive search history drawer, and direct carrier checkout action buttons.
-- **Integration Test Suite ([pp/tests/test_integration.py](app/tests/test_integration.py)):** End-to-end test coverage for API routing, search execution, history deduplication, and mode-segmented query retrieval.
+### Modular Architecture
+- **API Gateway & Fast Controller ([app/main.py](app/main.py)):** Asynchronous FastAPI controller managing endpoint routing, search queries, multi-slot return flight deduplication, and Redis persistence across flight, accommodation, and smart-pairing modes.
+- **Micro-Services Layer ([app/services/](app/services/)):**
+  - **Matrix Permutations & Pairing Engine ([app/services/matrix.py](app/services/matrix.py)):** Generates atomic one-way and round-trip permutations across dates and stay duration windows (`min_nights` to `max_nights`), computing Cartesian packages with lowest net cost.
+  - **RapidAPI Quota Shield ([app/services/quota.py](app/services/quota.py)):** Atomic Redis counter tracking monthly API usage (`GET /api/v1/quota/`) against the 530 requests/month baseline to prevent quota exhaustion.
+  - **Location Cache Service ([app/services/locations.py](app/services/locations.py)):** Persistent Redis cache (60-day TTL) resolving city destination IDs (`dest_id`) to eliminate redundant RapidAPI calls.
+  - **Canonical History Service ([app/services/history.py](app/services/history.py)):** Manages search history with semantic SHA fingerprinting to prevent duplicate record proliferation.
+- **Flight Adapter & Deep-Link Engine ([app/adapters/flights.py](app/adapters/flights.py)):** Interrogates RapidAPI Booking.com flight endpoints, enforces strict direct-flight filtering (`direct_flights_only`), parses metro hubs (`MIL` -> `MIL.CITY`), and constructs zero-markup deep-links to carrier engines.
+- **Accommodation Adapter ([app/adapters/accommodations.py](app/adapters/accommodations.py)):** Resolves destination IDs, queries live availability across dynamically generated check-in/check-out dates, handles rich hotel facets (stars, breakfast, distance to center, bed types), and generates direct Booking.com checkout links.
+- **Pydantic Validation Contracts ([app/models.py](app/models.py)):** Strongly-typed request/response models (`SearchQuery`, `TravelDeal`) enforcing schema hygiene, date range validation, and independent flight/hotel budget capping (`max_price_eur`, `max_price_hotel_eur`).
+- **Settings & Environment Isolation ([app/config.py](app/config.py)):** Centralized environment configuration loader with Zero-Trust secrets hygiene.
+- **Responsive Web Dashboard ([app/static/index.html](app/static/index.html)):** Ultra-dense, 90% scaled UI built with Alpine.js and Tailwind CSS featuring dark mode, dual-language internationalization (IT/EN), interactive search history drawer, date-of-week badges, segmented time slot filters, and balanced specs/budget layout.
+- **Integration Test Suite ([app/tests/test_integration.py](app/tests/test_integration.py)):** End-to-end test coverage for API routing, search execution, history deduplication, quota monitoring, Pydantic validation, and mode-segmented query retrieval.
 
 ---
 
@@ -75,6 +80,9 @@ All search states and multi-date matrices are persisted in an append-only Redis 
 | **Direct Carrier Checkout** | Deep-links with physical route parameters to Ryanair, EasyJet, Wizz Air, Emirates | ✅ Verified (0% OTA Markup) |
 | **Multi-Date Matrix Engine** | Computes up to 30 atomic permutations across flexible departure & night spans | ✅ Verified (Full Multi-Option List) |
 | **Stay Duration Arbitrage** | Permutes min-to-max nights to spot negative-cost extended stays and multi-night packages | ✅ Verified (Duration Opportunity Banner) |
+| **RapidAPI Quota Shield** | Live Redis counter preventing overages with reactive visual status badge | ✅ Verified (`GET /api/v1/quota/`) |
+| **Independent Outbound & Return Filters** | Independent morning, afternoon, and evening time slot filtering for outbound & return | ✅ Verified |
+| **Dual Budget Capping** | Independent max flight price and max hotel price filters | ✅ Verified (`max_price_eur`, `max_price_hotel_eur`) |
 | **Metropolitan Hub Routing** | Automatic expansion of metro codes (e.g., MIL -> MXP, LIN, BGY) | ✅ Verified |
 | **Strict Direct Flight Filter** | Eliminates layovers and indirect stopover noise | ✅ Verified |
 | **Geo-Arbitrage & Point of Sale** | VPN simulation across US, GB, PL, ES, DE, TR & auto-detect destination to bypass price discrimination | ✅ Verified (Tailored Deep Links) |
