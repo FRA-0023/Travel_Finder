@@ -409,54 +409,52 @@
                 </div>
 
                 <!-- Column 3: Specs & Budget -->
-                <div class="lg:col-span-3 space-y-3.5">
+                <div class="lg:col-span-3 space-y-3">
                     <h3 class="text-xs font-bold tracking-widest text-zinc-400 uppercase flex items-center">
                         <span class="w-2.5 h-[2px] bg-emerald-500 mr-2 rounded"></span> <span x-text="t('specsTitle')">Specifiche</span>
                     </h3>
                     
+                    <!-- Row 1: Adults & Rooms -->
                     <div class="grid grid-cols-2 gap-2.5">
-                        <div>
+                        <div :class="query.mode === 'FLIGHT_ONLY' ? 'col-span-2' : ''">
                             <label class="block text-xs font-semibold text-zinc-300 mb-1" x-text="t('adults')">Adulti</label>
                             <input type="number" x-model.number="query.adults" min="1" max="8" class="w-full input-dark rounded-xl px-2.5 py-2 text-sm text-center font-mono-num">
                         </div>
-                        <div x-show="query.mode !== 'FLIGHT_ONLY' || query.trip_type === 'ROUND_TRIP'" x-collapse>
-                            <label class="block text-xs font-semibold text-zinc-300 mb-1" x-text="query.mode === 'FLIGHT_ONLY' ? (lang === 'en' ? 'Stay (Min Days)' : 'Permanenza (Min Giorni)') : (lang === 'en' ? 'Nights (Min)' : 'Notti (Min)')">Notti</label>
-                            <input type="number" x-model.number="query.nights" min="1" max="30" class="w-full input-dark rounded-xl px-2.5 py-2 text-sm text-center font-mono-num">
+                        <div x-show="query.mode !== 'FLIGHT_ONLY'">
+                            <label class="block text-xs font-semibold text-zinc-300 mb-1" x-text="t('rooms')">Camere</label>
+                            <input type="number" x-model.number="query.rooms" min="1" max="5" class="w-full input-dark rounded-xl px-2.5 py-2 text-sm text-center font-mono-num">
                         </div>
                     </div>
                     
-                    <!-- Flexible Max Nights (Duration Arbitrage) -->
-                    <div x-show="query.mode !== 'FLIGHT_ONLY' || query.trip_type === 'ROUND_TRIP'" x-collapse>
-                        <div class="flex justify-between items-center mb-1">
-                            <label class="text-xs font-semibold text-zinc-300 flex items-center gap-1.5">
-                                <span x-text="lang === 'en' ? 'Max Nights' : 'Max Notti'">Max Notti</span>
-                                <span class="text-[9px] font-mono px-1 py-0.2 rounded bg-indigo-950/60 text-indigo-400 border border-indigo-800/40">FLEX ARBITRAGE</span>
-                            </label>
-                            <span class="text-zinc-500 text-[10px] uppercase" x-text="t('optional')">Opzionale</span>
+                    <!-- Row 2: Stay Duration (Min & Max Nights) -->
+                    <div x-show="query.mode !== 'FLIGHT_ONLY' || query.trip_type === 'ROUND_TRIP'" class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-xs font-semibold text-zinc-300 mb-1" x-text="query.mode === 'FLIGHT_ONLY' ? (lang === 'en' ? 'Stay (Min)' : 'Notti (Min)') : (lang === 'en' ? 'Nights (Min)' : 'Notti (Min)')">Notti (Min)</label>
+                            <input type="number" x-model.number="query.nights" min="1" max="30" class="w-full input-dark rounded-xl px-2.5 py-2 text-sm text-center font-mono-num">
                         </div>
-                        <input type="number" x-model.number="query.max_nights" :min="query.nights || 1" :max="(query.nights || 1) + 5" placeholder="es. 3" class="w-full input-dark rounded-xl px-2.5 py-2 text-sm text-center font-mono-num">
-                        <p class="text-[10px] text-zinc-500 mt-1" x-text="lang === 'en' ? 'Permutes stay lengths up to +5 nights to spot cheaper longer stays' : 'Permuta permanenze fino a +5 notti per scovare se conviene stare più a lungo'"></p>
+                        <div>
+                            <div class="flex justify-between items-center mb-1">
+                                <label class="text-xs font-semibold text-zinc-300" x-text="lang === 'en' ? 'Max Nights' : 'Max Notti'">Max Notti</label>
+                                <span class="text-zinc-500 text-[10px] uppercase font-mono" x-text="t('optional')">Opt</span>
+                            </div>
+                            <input type="number" x-model.number="query.max_nights" :min="query.nights || 1" :max="(query.nights || 1) + 5" placeholder="es. 3" class="w-full input-dark rounded-xl px-2.5 py-2 text-sm text-center font-mono-num">
+                        </div>
                     </div>
 
-                    <div x-show="query.mode !== 'FLIGHT_ONLY'" x-collapse>
-                        <label class="block text-xs font-semibold text-zinc-300 mb-1" x-text="t('rooms')">Camere</label>
-                        <input type="number" x-model.number="query.rooms" min="1" max="5" class="w-full input-dark rounded-xl px-2.5 py-2 text-sm text-center font-mono-num">
-                    </div>
-
-                    <!-- Budget Filters (Flight & Hotel) -->
+                    <!-- Row 3: Budget Filters (Flight & Hotel) -->
                     <div class="grid grid-cols-2 gap-2.5">
                         <div x-show="query.mode !== 'ACCOMMODATION_ONLY'" :class="query.mode === 'COMBINED' ? '' : 'col-span-2'">
-                            <label class="block text-xs font-semibold text-zinc-300 mb-1" x-text="t('maxPrice')">Max Prezzo Volo (€)</label>
+                            <label class="block text-xs font-semibold text-zinc-300 mb-1 truncate" x-text="t('maxPrice')">Max Volo (€)</label>
                             <div class="relative">
-                                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 text-sm font-mono">€</span>
-                                <input type="number" x-model.number="query.max_price_eur" placeholder="es. 150" class="w-full input-dark rounded-xl pl-8 pr-3 py-2 text-sm text-center font-mono-num">
+                                <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500 text-xs font-mono font-medium">€</span>
+                                <input type="number" x-model.number="query.max_price_eur" placeholder="es. 150" class="w-full input-dark rounded-xl pl-6 pr-2 py-2 text-sm text-center font-mono-num">
                             </div>
                         </div>
                         <div x-show="query.mode !== 'FLIGHT_ONLY'" :class="query.mode === 'COMBINED' ? '' : 'col-span-2'">
-                            <label class="block text-xs font-semibold text-zinc-300 mb-1" x-text="t('maxPriceHotel')">Max Prezzo Hotel (€)</label>
+                            <label class="block text-xs font-semibold text-zinc-300 mb-1 truncate" x-text="t('maxPriceHotel')">Max Hotel (€)</label>
                             <div class="relative">
-                                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 text-sm font-mono">€</span>
-                                <input type="number" x-model.number="query.max_price_hotel_eur" placeholder="es. 200" class="w-full input-dark rounded-xl pl-8 pr-3 py-2 text-sm text-center font-mono-num">
+                                <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500 text-xs font-mono font-medium">€</span>
+                                <input type="number" x-model.number="query.max_price_hotel_eur" placeholder="es. 200" class="w-full input-dark rounded-xl pl-6 pr-2 py-2 text-sm text-center font-mono-num">
                             </div>
                         </div>
                     </div>
@@ -1316,8 +1314,8 @@
                             adults: 'Adulti',
                             nights: 'Notti',
                             rooms: 'Camere',
-                            maxPrice: 'Max Prezzo Volo (€)',
-                            maxPriceHotel: 'Max Prezzo Hotel (€)',
+                            maxPrice: 'Max Volo (€)',
+                            maxPriceHotel: 'Max Hotel (€)',
                             directFlights: 'Voli Diretti (Anti-Scali)',
                             antiTransits: 'Neutralizza transiti assurdi',
                             breakfastIncluded: 'Colazione Inclusa',
@@ -1442,8 +1440,8 @@
                             adults: 'Adults',
                             nights: 'Nights',
                             rooms: 'Rooms',
-                            maxPrice: 'Max Flight Price (€)',
-                            maxPriceHotel: 'Max Hotel Price (€)',
+                            maxPrice: 'Max Flight (€)',
+                            maxPriceHotel: 'Max Hotel (€)',
                             directFlights: 'Direct Flights Only (Anti-Stopover)',
                             antiTransits: 'Eliminates absurd layovers',
                             breakfastIncluded: 'Breakfast Included',
