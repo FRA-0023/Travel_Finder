@@ -12,8 +12,8 @@ if sys.platform == 'win32':
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 from app.models import SearchQuery, TravelDeal
-from app.adapters.flights import FlightAdapter
-from app.adapters.accommodations import AccommodationAdapter
+from app.adapters.flights import FlightAdapter, build_direct_airline_link
+from app.adapters.accommodations import AccommodationAdapter, build_booking_hotel_link
 
 app = FastAPI(title="Travel Finder API - Production")
 
@@ -32,28 +32,131 @@ except redis.ConnectionError:
         def __init__(self): self.store = {}
         def get(self, k): return self.store.get(k)
         def setex(self, k, t, v): self.store[k] = v
+        def lpush(self, k, *values):
+            if k not in self.store or not isinstance(self.store[k], list):
+                self.store[k] = []
+            for v in reversed(values):
+                self.store[k].insert(0, v)
+        def lrange(self, k, start, end):
+            lst = self.store.get(k, [])
+            if not isinstance(lst, list): return []
+            if end == -1: return lst[start:]
+            return lst[start:end+1]
+        def ltrim(self, k, start, end):
+            lst = self.store.get(k, [])
+            if isinstance(lst, list):
+                if end == -1: self.store[k] = lst[start:]
+                else: self.store[k] = lst[start:end+1]
+        def delete(self, *keys):
+            for k in keys:
+                self.store.pop(k, None)
     redis_client = DummyRedis()
 
 flight_adapter = FlightAdapter()
 accommodation_adapter = AccommodationAdapter()
 
 import itertools
-
+import re
 from datetime import datetime, timedelta
+
+def extract_deal_date(deal: TravelDeal) -> str | None:
+    text = f"{deal.matrix_context or ''} {deal.id}"
+    m = re.search(r"(\d{4}-\d{2}-\d{2})", text)
+    return m.group(1) if m else None
+
+def generate_combined_packages(deals: list[TravelDeal], query: SearchQuery) -> list[TravelDeal]:
+    flights = [d for d in deals if d.deal_type == "flight" or d.flight_number]
+    hotels = [d for d in deals if d.deal_type == "accommodation" or d.accommodation_name]
+
+    flights_by_date: dict[str, list[TravelDeal]] = {}
+    for f in flights:
+        f_date = extract_deal_date(f)
+        if f_date:
+            flights_by_date.setdefault(f_date, []).append(f)
+
+    hotels_by_date: dict[str, list[TravelDeal]] = {}
+    for h in hotels:
+        h_date = extract_deal_date(h)
+        if h_date:
+            hotels_by_date.setdefault(h_date, []).append(h)
+
+    package_deals = []
+    common_dates = set(flights_by_date.keys()).intersection(set(hotels_by_date.keys()))
+
+    for dt in common_dates:
+        date_flights = flights_by_date[dt]
+        date_hotels = hotels_by_date[dt]
+
+        date_packages = []
+        for fl in date_flights:
+            for ht in date_hotels:
+                tot_price = round(fl.price_eur + ht.price_eur, 2)
+                if query.max_price_eur and tot_price > query.max_price_eur:
+                    continue
+
+                pkg_id = f"PKG_{dt}_{fl.id}_{ht.id}"
+                f_ctx = fl.matrix_context.split(" | ")[-1] if " | " in (fl.matrix_context or "") else (fl.flight_number or "Flight")
+                h_name = ht.accommodation_name or "Hotel"
+
+                pkg_ctx = f"{dt} ({query.nights}N) | {f_ctx} + {h_name}"
+                if ht.distance_to_center_km is not None:
+                    pkg_ctx += f" • {ht.distance_to_center_km:.1f}km center"
+                if ht.stars:
+                    pkg_ctx += f" • {ht.stars:g}★"
+                if ht.has_breakfast:
+                    pkg_ctx += " • Breakfast"
+
+                package_deals.append(TravelDeal(
+                    id=pkg_id,
+                    provider="Combined Smart Package",
+                    sub_provider=f"{fl.sub_provider or 'Flight'} + {h_name}",
+                    deal_type="package",
+                    matrix_context=pkg_ctx,
+                    price_eur=tot_price,
+                    flight_number=fl.flight_number,
+                    departure_time=fl.departure_time,
+                    accommodation_name=h_name,
+                    deep_link=fl.deep_link,
+                    distance_to_center_km=ht.distance_to_center_km,
+                    stars=ht.stars,
+                    has_breakfast=ht.has_breakfast,
+                    review_score=ht.review_score,
+                    package_details={
+                        "flight": fl.model_dump(),
+                        "hotel": ht.model_dump(),
+                        "flight_price": fl.price_eur,
+                        "hotel_price": ht.price_eur,
+                        "flight_link": fl.deep_link,
+                        "hotel_link": ht.deep_link,
+                        "total_price": tot_price,
+                        "nights": query.nights
+                    }
+                ))
+
+    package_deals.sort(key=lambda p: p.price_eur)
+    return package_deals
 
 @app.post("/api/v1/search/", response_model=dict)
 async def search(query: SearchQuery):
     origins = [x.strip() for x in query.origin.split(",") if x.strip()]
+    if not origins and query.mode == "ACCOMMODATION_ONLY":
+        origins = [None]
+        
     destinations = [x.strip() for x in query.destination.split(",") if x.strip()]
+    if not destinations and query.hotel_city:
+        destinations = [query.hotel_city]
+    elif not destinations:
+        destinations = [None]
+        
     hotel_cities = [x.strip() for x in query.hotel_city.split(",") if x.strip()] if query.hotel_city else [None]
     
-    # Costruzione Finestra Temporale
+    # Costruzione Finestra Temporale (supporta fino a 30 giorni)
     dates = []
     if query.date_to:
         start_dt = datetime.strptime(query.date_from, "%Y-%m-%d")
         end_dt = datetime.strptime(query.date_to, "%Y-%m-%d")
-        if (end_dt - start_dt).days > 14:
-            end_dt = start_dt + timedelta(days=14)
+        if (end_dt - start_dt).days > 30:
+            end_dt = start_dt + timedelta(days=30)
         curr = start_dt
         while curr <= end_dt:
             dates.append(curr.strftime("%Y-%m-%d"))
@@ -64,8 +167,8 @@ async def search(query: SearchQuery):
     atomic_queries = []
     for o, d, hc, dt in itertools.product(origins, destinations, hotel_cities, dates):
         q = query.model_copy()
-        q.origin = o
-        q.destination = d
+        q.origin = o or ""
+        q.destination = d or ""
         q.hotel_city = hc
         q.date_from = dt
         q.date_to = None
@@ -74,15 +177,61 @@ async def search(query: SearchQuery):
     all_deals = []
     queries_to_fetch = []
 
-    # 1. Verifica granulare della cache Redis per singola permutazione (Data + Origine + Destinazione)
+    # 1. Verifica granulare della cache Redis v6 per singola permutazione con tutti i filtri
     for atomic_q in atomic_queries:
         d_flag = 1 if getattr(atomic_q, "direct_flights_only", True) else 0
         m_flag = int(atomic_q.max_price_eur or 0)
-        cache_key = f"search:v5:{atomic_q.mode}:{atomic_q.origin}:{atomic_q.destination}:{atomic_q.date_from}:N{atomic_q.nights}:A{atomic_q.adults}:D{d_flag}:M{m_flag}"
+        s_flag = atomic_q.min_stars or 0
+        dk_flag = int(atomic_q.max_distance_km * 10) if atomic_q.max_distance_km else 0
+        bf_flag = 1 if atomic_q.breakfast_included else 0
+        bt_flag = (atomic_q.bed_type or "any").lower()
+        fac_flag = "-".join(sorted([f.lower().strip() for f in atomic_q.facilities])) if atomic_q.facilities else "none"
+        hc_flag = (atomic_q.hotel_city or "").upper()
+        
+        cache_key = (
+            f"search:v6:{atomic_q.mode}:{atomic_q.origin or 'ANY'}:{atomic_q.destination or 'ANY'}:{hc_flag}:"
+            f"{atomic_q.date_from}:N{atomic_q.nights}:A{atomic_q.adults}:R{atomic_q.rooms}:"
+            f"D{d_flag}:M{m_flag}:S{s_flag}:DK{dk_flag}:BF{bf_flag}:BT{bt_flag}:F{fac_flag}"
+        )
+
         cached_data = redis_client.get(cache_key)
         if cached_data:
             try:
                 cached_list = json.loads(cached_data)
+                upgraded = False
+                for d in cached_list:
+                    link = d.get("deep_link") or ""
+                    # Upgrade legacy Ryanair links
+                    if "ryanair.com" in link and "dateOut=" not in link:
+                        d_origin = (atomic_q.origin or "").replace(".AIRPORT", "").replace(".CITY", "").strip()
+                        d_dest = (atomic_q.destination or "").replace(".AIRPORT", "").replace(".CITY", "").strip()
+                        d["deep_link"] = build_direct_airline_link("Ryanair", d_origin, d_dest, atomic_q.date_from, atomic_q.adults)
+                        upgraded = True
+                    # Upgrade Booking.com links with exact checkin/checkout dates
+                    if "booking.com" in link and "checkin=" not in link:
+                        checkin = atomic_q.date_from
+                        cin_dt = datetime.strptime(checkin, "%Y-%m-%d")
+                        checkout = (cin_dt + timedelta(days=atomic_q.nights)).strftime("%Y-%m-%d")
+                        d["deep_link"] = build_booking_hotel_link(link, None, None, checkin, checkout, atomic_q.adults, atomic_q.rooms)
+                        upgraded = True
+                    
+                    if d.get("package_details") and isinstance(d["package_details"], dict):
+                        f_link = d["package_details"].get("flight_link") or ""
+                        if "ryanair.com" in f_link and "dateOut=" not in f_link:
+                            d_origin = (atomic_q.origin or "").replace(".AIRPORT", "").replace(".CITY", "").strip()
+                            d_dest = (atomic_q.destination or "").replace(".AIRPORT", "").replace(".CITY", "").strip()
+                            d["package_details"]["flight_link"] = build_direct_airline_link("Ryanair", d_origin, d_dest, atomic_q.date_from, atomic_q.adults)
+                            upgraded = True
+                        h_link = d["package_details"].get("hotel_link") or ""
+                        if "booking.com" in h_link and "checkin=" not in h_link:
+                            checkin = atomic_q.date_from
+                            cin_dt = datetime.strptime(checkin, "%Y-%m-%d")
+                            checkout = (cin_dt + timedelta(days=atomic_q.nights)).strftime("%Y-%m-%d")
+                            d["package_details"]["hotel_link"] = build_booking_hotel_link(h_link, None, None, checkin, checkout, atomic_q.adults, atomic_q.rooms)
+                            upgraded = True
+                            
+                if upgraded:
+                    redis_client.setex(cache_key, 86400, json.dumps(cached_list))
                 all_deals.extend([TravelDeal(**d) for d in cached_list])
             except Exception:
                 queries_to_fetch.append((atomic_q, cache_key))
@@ -91,7 +240,7 @@ async def search(query: SearchQuery):
 
     cached_flag = len(queries_to_fetch) == 0
 
-    # 2. Esecuzione sequenziale controllata (0.6s di delay) per non incorrere in 429 e raccogliere TUTTI i giorni
+    # 2. Esecuzione sequenziale controllata (0.5s di delay) per non incorrere in 429 e raccogliere TUTTI i giorni
     for atomic_q, c_key in queries_to_fetch:
         fresh_deals = []
         try:
@@ -104,7 +253,7 @@ async def search(query: SearchQuery):
         except Exception as e:
             print(f"Error fetching atomic query {atomic_q.origin}->{atomic_q.destination} on {atomic_q.date_from}: {e}")
 
-        # Salva in Redis ESCLUSIVAMENTE i risultati di QUESTA specifica data/tratta
+        # Salva in Redis ESCLUSIVAMENTE i risultati di QUESTA specifica data/tratta con chiave atomica v6
         if fresh_deals:
             try:
                 serialized = json.dumps([d.model_dump() for d in fresh_deals])
@@ -113,19 +262,57 @@ async def search(query: SearchQuery):
                 print(f"Redis save error: {e}")
 
         all_deals.extend(fresh_deals)
-        # Pausa per rispettare i server e garantire ricezione 100% di tutte le date
         await asyncio.sleep(0.5)
 
     # 3. Deduplicazione reale: NON eliminare date diverse! Elimina solo duplicati esatti su stessa data, ora e vettore
     unique_deals = {}
     for d in all_deals:
-        # La chiave univoca unisce Matrix Context (data+tratta), identificativo volo/hotel, orario e prezzo
-        key = f"{d.matrix_context}_{d.flight_number}_{d.departure_time}_{d.price_eur}_{d.accommodation_name}"
+        key = f"{d.id}_{d.matrix_context}_{d.flight_number}_{d.departure_time}_{d.price_eur}_{d.accommodation_name}"
         if key not in unique_deals:
             unique_deals[key] = d
 
-    # Ordina i risultati per prezzo crescente (l'affare assoluto sarà la prima riga)
-    sorted_deals = sorted(unique_deals.values(), key=lambda x: x.price_eur)
-    final_deals = [deal.model_dump() for deal in sorted_deals[:300]]
+    # 4. Ordina i risultati atomici per prezzo crescente
+    sorted_atomic = sorted(unique_deals.values(), key=lambda x: x.price_eur)
+
+    # 5. Se modalità COMBINED, calcola i pacchetti ottimali Volo + Alloggio
+    if query.mode == "COMBINED":
+        packages = generate_combined_packages(list(unique_deals.values()), query)
+        final_deals = [p.model_dump() for p in packages[:150]] + [d.model_dump() for d in sorted_atomic[:150]]
+    else:
+        final_deals = [deal.model_dump() for deal in sorted_atomic[:300]]
+
+    # 6. Salva la query e metadati nella cronologia Redis
+    try:
+        best_price = min([d["price_eur"] for d in final_deals]) if final_deals else None
+        history_item = {
+            "id": f"hist_{int(datetime.now().timestamp() * 1000)}",
+            "timestamp": datetime.now().isoformat()[:19],
+            "query": query.model_dump(),
+            "deals_count": len(final_deals),
+            "best_price": best_price
+        }
+        redis_client.lpush("travel:search_history", json.dumps(history_item))
+        redis_client.ltrim("travel:search_history", 0, 49)
+    except Exception as ex:
+        print(f"Failed to record search history: {ex}")
 
     return {"deals": final_deals, "cached": cached_flag}
+
+
+@app.get("/api/v1/history/", response_model=dict)
+def get_search_history():
+    try:
+        items = redis_client.lrange("travel:search_history", 0, 20)
+        history = [json.loads(item.decode('utf-8') if isinstance(item, bytes) else item) for item in items]
+        return {"history": history}
+    except Exception as e:
+        return {"history": [], "error": str(e)}
+
+
+@app.delete("/api/v1/history/", response_model=dict)
+def clear_search_history():
+    try:
+        redis_client.delete("travel:search_history")
+        return {"success": True}
+    except Exception as e:
+        return {"success": False, "error": str(e)}

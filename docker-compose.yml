@@ -15,5 +15,7 @@ services:
       - .env
     environment:
       - REDIS_HOST=redis
+    volumes:
+      - ./app:/app/app
     depends_on:
       - redis

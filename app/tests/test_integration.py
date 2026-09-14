@@ -1,34 +1,204 @@
 import pytest
-from fastapi.testclient import TestClient
-from app.main import app
+import asyncio
+import httpx
+from app.main import app, generate_combined_packages
+from app.models import SearchQuery, TravelDeal
 
-client = TestClient(app)
+def run_async(coro):
+    return asyncio.run(coro)
 
 def test_search_flight_only():
-    payload = {
-        "mode": "FLIGHT_ONLY",
-        "origin": "MXP",
-        "destination": "JFK",
-        "date": "2026-10-15"
-    }
-    response = client.post("/api/v1/search/", json=payload)
-    assert response.status_code == 200
-    data = response.json()
-    assert "deals" in data
-    assert isinstance(data["deals"], list)
-    assert "cached" in data
+    async def _test():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            payload = {
+                "mode": "FLIGHT_ONLY",
+                "origin": "MXP",
+                "destination": "JFK",
+                "date_from": "2026-10-15"
+            }
+            response = await client.post("/api/v1/search/", json=payload)
+            assert response.status_code == 200
+            data = response.json()
+            assert "deals" in data
+            assert isinstance(data["deals"], list)
+            assert "cached" in data
+            if data["deals"]:
+                d = data["deals"][0]
+                assert "price_eur" in d
+                assert "provider" in d
+                assert d["deal_type"] == "flight"
+    run_async(_test())
 
-    if len(data["deals"]) > 0:
-        first_deal = data["deals"][0]
-        assert "price_eur" in first_deal
-        assert "provider" in first_deal
+def test_search_accommodation_with_advanced_filters():
+    async def _test():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            payload = {
+                "mode": "ACCOMMODATION_ONLY",
+                "origin": "MXP",
+                "destination": "BGY",
+                "hotel_city": "Bergamo",
+                "date_from": "2026-10-15",
+                "nights": 2,
+                "adults": 2,
+                "rooms": 1,
+                "min_stars": 4,
+                "max_distance_km": 3.0,
+                "breakfast_included": True,
+                "bed_type": "double",
+                "facilities": ["wifi", "parking"]
+            }
+            response = await client.post("/api/v1/search/", json=payload)
+            assert response.status_code == 200
+            data = response.json()
+            assert "deals" in data
+            assert isinstance(data["deals"], list)
+            for d in data["deals"]:
+                assert d["deal_type"] == "accommodation"
+                if d.get("distance_to_center_km") is not None:
+                    assert d["distance_to_center_km"] <= 3.0
+                if d.get("has_breakfast") is not None:
+                    assert d["has_breakfast"] is True
+    run_async(_test())
 
-def test_search_invalid_mode():
-    payload = {
-        "mode": "INVALID",
-        "origin": "MXP",
-        "destination": "JFK",
-        "date": "2026-10-15"
-    }
-    response = client.post("/api/v1/search/", json=payload)
-    assert response.status_code == 422  # Pydantic validation error or internal validation
+def test_pairing_algorithm_combined():
+    query = SearchQuery(
+        mode="COMBINED",
+        origin="CRL",
+        destination="BGY",
+        hotel_city="Bergamo",
+        date_from="2026-10-15",
+        nights=2,
+        adults=1
+    )
+
+    flight_deal_1 = TravelDeal(
+        id="FL_1",
+        provider="Direct Carrier (0% Markup)",
+        sub_provider="Ryanair",
+        deal_type="flight",
+        matrix_context="2026-10-15 | CRL -> BGY",
+        price_eur=30.0,
+        flight_number="Ryanair FR4474",
+        departure_time="08:30",
+        deep_link="https://ryanair.com/..."
+    )
+    flight_deal_2 = TravelDeal(
+        id="FL_2",
+        provider="Direct Carrier (0% Markup)",
+        sub_provider="Ryanair",
+        deal_type="flight",
+        matrix_context="2026-10-15 | CRL -> BGY",
+        price_eur=50.0,
+        flight_number="Ryanair FR4476",
+        departure_time="18:00",
+        deep_link="https://ryanair.com/..."
+    )
+    hotel_deal_1 = TravelDeal(
+        id="HT_1",
+        provider="Booking.com Hotels",
+        accommodation_name="Mercure Bergamo",
+        deal_type="accommodation",
+        matrix_context="2026-10-15 to 2026-10-17 | Bergamo (2N)",
+        price_eur=120.0,
+        deep_link="https://booking.com/...",
+        distance_to_center_km=0.4,
+        stars=4.0,
+        has_breakfast=True
+    )
+    hotel_deal_2 = TravelDeal(
+        id="HT_2",
+        provider="Booking.com Hotels",
+        accommodation_name="B&B Hotel Bergamo",
+        deal_type="accommodation",
+        matrix_context="2026-10-15 to 2026-10-17 | Bergamo (2N)",
+        price_eur=90.0,
+        deep_link="https://booking.com/...",
+        distance_to_center_km=0.8,
+        stars=3.0,
+        has_breakfast=False
+    )
+
+    all_deals = [flight_deal_1, flight_deal_2, hotel_deal_1, hotel_deal_2]
+    packages = generate_combined_packages(all_deals, query)
+
+    assert len(packages) == 4
+    best_pkg = packages[0]
+    assert best_pkg.price_eur == 120.0
+    assert best_pkg.deal_type == "package"
+    assert "FL_1_HT_2" in best_pkg.id
+    assert "2026-10-15" in best_pkg.id
+    assert best_pkg.package_details is not None
+    assert best_pkg.package_details["flight_price"] == 30.0
+    assert best_pkg.package_details["hotel_price"] == 90.0
+    assert best_pkg.package_details["flight_link"] == "https://ryanair.com/..."
+    assert best_pkg.package_details["hotel_link"] == "https://booking.com/..."
+
+def test_search_missing_required_fields():
+    async def _test():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            payload = {
+                "mode": "FLIGHT_ONLY",
+            }
+            response = await client.post("/api/v1/search/", json=payload)
+            assert response.status_code == 422
+    run_async(_test())
+
+def test_search_history_endpoints():
+    async def _test():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            # 1. Get history
+            res_get = await client.get("/api/v1/history/")
+            assert res_get.status_code == 200
+            assert "history" in res_get.json()
+
+            # 2. Delete history
+            res_del = await client.delete("/api/v1/history/")
+            assert res_del.status_code == 200
+            assert res_del.json().get("success") is True
+    run_async(_test())
+
+def test_build_booking_hotel_link():
+    from app.adapters.accommodations import build_booking_hotel_link
+    url = build_booking_hotel_link(
+        "https://www.booking.com/hotel/it/mercure-bergamo.it.html?aid=304142",
+        "123",
+        "city",
+        "2026-10-15",
+        "2026-10-18",
+        adults=2,
+        rooms=1
+    )
+    assert "checkin=2026-10-15" in url
+    assert "checkout=2026-10-18" in url
+    assert "group_adults=2" in url
+    assert "no_rooms=1" in url
+    assert "selected_currency=EUR" in url
+
+def test_search_accommodation_multi_date_and_history():
+    async def _test():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            payload = {
+                "mode": "ACCOMMODATION_ONLY",
+                "hotel_city": "Bergamo",
+                "date_from": "2026-10-15",
+                "date_to": "2026-10-17",
+                "nights": 2,
+                "adults": 2,
+                "rooms": 1
+            }
+            res = await client.post("/api/v1/search/", json=payload)
+            assert res.status_code == 200
+            data = res.json()
+            assert "deals" in data
+            
+            # Check history recorded the search
+            hist_res = await client.get("/api/v1/history/")
+            assert hist_res.status_code == 200
+            hist = hist_res.json().get("history", [])
+            assert len(hist) > 0
+            latest = hist[0]
+            assert latest["query"]["hotel_city"] == "Bergamo"
+            assert latest["query"]["date_from"] == "2026-10-15"
+            assert latest["query"]["date_to"] == "2026-10-17"
+    run_async(_test())
+

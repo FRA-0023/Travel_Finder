@@ -9,7 +9,13 @@ def build_direct_airline_link(airline: str, origin: str, destination: str, date:
     air_low = (airline or "").lower()
     
     if "ryanair" in air_low:
-        return f"https://www.ryanair.com/it/it/trip/flights/select?originIata={o_clean}&destinationIata={d_clean}&tpAdults={adults}&tpStartDate={date}&tpIsDateFlexible=false"
+        return (
+            f"https://www.ryanair.com/it/it/trip/flights/select?"
+            f"originIata={o_clean}&destinationIata={d_clean}&dateOut={date}&adults={adults}"
+            f"&isConnectedFlight=false&isReturn=false&discount=0"
+            f"&tpStartDate={date}&tpAdults={adults}&tpOriginIata={o_clean}&tpDestinationIata={d_clean}"
+            f"&tpIsConnectedFlight=false&tpIsReturn=false"
+        )
     elif "easyjet" in air_low:
         return f"https://www.easyjet.com/it/buy/flights?origin={o_clean}&destination={d_clean}&outboundDate={date}&adults={adults}"
     elif "wizz" in air_low:
@@ -35,7 +41,7 @@ class FlightAdapter:
         if not settings.rapidapi_key:
             await asyncio.sleep(0.4)
             return [TravelDeal(
-                id="SKY_F_1", provider="Skyscanner (Mock)", price_eur=45.50,
+                id="SKY_F_1", provider="Skyscanner (Mock)", deal_type="flight", price_eur=45.50,
                 flight_number="FR1234", deep_link="https://skyscanner.net/..."
             )]
 
@@ -103,6 +109,7 @@ class FlightAdapter:
                             id=offer.get("token", f"{query.date_from}_{actual_dep}_{actual_arr}_{flight_num}"),
                             provider="Direct Carrier (0% Markup)",
                             sub_provider=airline,
+                            deal_type="flight",
                             matrix_context=ctx,
                             price_eur=float(price),
                             flight_number=f"{airline} {flight_num}",

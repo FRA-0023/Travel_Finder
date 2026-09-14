@@ -9,15 +9,107 @@
     <!-- Alpine.js -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <style>
-        /* Premium Typography & Accents */
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-        body { font-family: 'Inter', sans-serif; background-color: #09090b; color: #f4f4f5; }
-        .glass-panel { background: rgba(24, 24, 27, 0.65); backdrop-filter: blur(12px); border: 1px solid rgba(63, 63, 70, 0.4); }
-        .input-dark { background: rgba(9, 9, 11, 0.8); border: 1px solid rgba(63, 63, 70, 0.5); transition: all 0.2s ease; }
-        .input-dark:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2); outline: none; }
-        .glow-button { background: linear-gradient(135deg, #2563eb, #3b82f6); box-shadow: 0 4px 14px 0 rgba(59, 130, 246, 0.39); transition: all 0.2s ease; }
-        .glow-button:hover:not(:disabled) { box-shadow: 0 6px 20px rgba(59, 130, 246, 0.23); transform: translateY(-1px); }
-        .gradient-text { background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-image: linear-gradient(90deg, #60a5fa, #a78bfa); }
+        /* Design System Tokens (WCAG 2.2 AA compliant, 8pt Grid) */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+        
+        :root {
+            --bg-canvas: #09090b;
+            --surface-panel: rgba(18, 18, 22, 0.75);
+            --surface-card: rgba(24, 24, 30, 0.6);
+            --surface-elevated: rgba(34, 34, 42, 0.85);
+            --border-subtle: rgba(63, 63, 70, 0.45);
+            --border-highlight: rgba(59, 130, 246, 0.4);
+            --text-primary: #f4f4f5;
+            --text-secondary: #a1a1aa;
+            --text-muted: #71717a;
+            --interactive-accent: #3b82f6;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--bg-canvas);
+            color: var(--text-primary);
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+            zoom: 0.90;
+            -moz-transform: scale(0.90);
+            -moz-transform-origin: top center;
+        }
+
+        .font-mono-num {
+            font-family: 'JetBrains Mono', monospace;
+            font-feature-settings: "tnum" 1;
+        }
+
+        .glass-panel {
+            background: var(--surface-panel);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--border-subtle);
+        }
+
+        .input-dark {
+            background: rgba(12, 12, 16, 0.85);
+            border: 1px solid rgba(63, 63, 70, 0.6);
+            color: var(--text-primary);
+            transition: border-color 0.18s ease-out, box-shadow 0.18s ease-out;
+            min-height: 42px;
+        }
+        .input-dark:hover {
+            border-color: rgba(113, 113, 122, 0.8);
+        }
+        .input-dark:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.25);
+            outline: none;
+        }
+
+        .glow-button {
+            background: linear-gradient(135deg, #1d4ed8, #2563eb);
+            box-shadow: 0 4px 16px -2px rgba(37, 99, 235, 0.35);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            min-height: 42px;
+        }
+        .glow-button:hover:not(:disabled) {
+            background: linear-gradient(135deg, #2563eb, #3b82f6);
+            box-shadow: 0 6px 22px -2px rgba(59, 130, 246, 0.45);
+            transform: translateY(-1px);
+        }
+        .glow-button:active:not(:disabled) {
+            transform: scale(0.98);
+        }
+
+        .gradient-text {
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-image: linear-gradient(90deg, #60a5fa 0%, #a78bfa 100%);
+        }
+
+        /* Skeleton Shimmer for Doherty Threshold (<400ms feedback) */
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+        .skeleton-shimmer {
+            background: linear-gradient(90deg, rgba(39, 39, 42, 0.3) 0%, rgba(63, 63, 70, 0.6) 50%, rgba(39, 39, 42, 0.3) 100%);
+            background-size: 200% 100%;
+            animation: shimmer 1.6s infinite ease-in-out;
+        }
+
+        /* Accessible Keyboard Focus Ring (WCAG 2.2 AA) */
+        *:focus-visible {
+            outline: 2px solid #3b82f6 !important;
+            outline-offset: 2px !important;
+        }
+
+        /* Reduced Motion */
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
     </style>
 </head>
 <body class="min-h-screen relative overflow-x-hidden selection:bg-blue-500/30">
@@ -25,190 +117,562 @@
     <div class="fixed top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-600/10 rounded-full blur-[120px] pointer-events-none"></div>
     <div class="fixed bottom-[-10%] right-[-10%] w-[30%] h-[40%] bg-purple-600/10 rounded-full blur-[100px] pointer-events-none"></div>
 
-    <div class="max-w-6xl mx-auto p-6 md:p-12 relative z-10" x-data="travelApp()">
+    <div class="max-w-6xl mx-auto p-4 sm:p-6 md:p-8 relative z-10" x-data="travelApp()" x-init="initApp()">
         
-        <!-- Header -->
-        <header class="mb-12 text-center md:text-left flex flex-col md:flex-row justify-between items-center">
+        <!-- Header & Top Context Bar (Tight Spacing) -->
+        <header class="mb-3 md:mb-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
             <div>
-                <h1 class="text-4xl font-bold tracking-tight mb-2">Matrix <span class="gradient-text">Engine</span></h1>
-                <p class="text-gray-400 text-sm font-medium tracking-wide uppercase">Asynchronous Multi-Vector Travel Search</p>
+                <div class="flex items-center gap-2.5 mb-0.5">
+                    <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-blue-600/20 border border-blue-500/30 text-blue-400">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                    </span>
+                    <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Matrix <span class="gradient-text">Engine</span></h1>
+                </div>
+                <p class="text-zinc-400 text-xs font-medium tracking-wide" x-text="t('subtitle')">
+                    Motore deterministico di comparazione ed arbitraggio viaggi • 0% Commissioni OTA
+                </p>
             </div>
-            <div class="mt-6 md:mt-0 flex items-center space-x-2 text-xs font-mono text-blue-400 bg-blue-900/20 px-4 py-2 rounded-full border border-blue-800/30">
-                <span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
-                <span>System Online • TTL 24H</span>
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- System Status Badge -->
+                <div class="flex items-center space-x-2 text-[11px] font-mono text-emerald-400 bg-emerald-950/40 px-3 py-1.5 rounded-full border border-emerald-800/40 shadow-sm">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span x-text="t('systemActive')">System Active • Redis AOF 24H</span>
+                </div>
+
+                <!-- Language Toggle (IT | EN) -->
+                <div class="flex items-center rounded-lg bg-zinc-900 border border-zinc-800 p-0.5 text-xs font-semibold">
+                    <button type="button" @click="setLang('it')" :class="lang === 'it' ? 'bg-blue-600 text-white shadow' : 'text-zinc-400 hover:text-zinc-200'" class="px-2.5 py-1 rounded-md transition-all">IT</button>
+                    <button type="button" @click="setLang('en')" :class="lang === 'en' ? 'bg-blue-600 text-white shadow' : 'text-zinc-400 hover:text-zinc-200'" class="px-2.5 py-1 rounded-md transition-all">EN</button>
+                </div>
+
+                <!-- History Toggle Button -->
+                <button type="button" @click="toggleHistory()" 
+                        class="flex items-center gap-1.5 text-xs text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 px-3 py-1.5 rounded-lg border border-zinc-800 transition-colors">
+                    <svg class="w-3.5 h-3.5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <span x-text="t('history')">Cronologia</span>
+                    <span x-show="historyList.length > 0" class="px-1.5 py-0.2 text-[10px] bg-blue-600/40 text-blue-300 rounded-full font-mono-num font-bold" x-text="historyList.length"></span>
+                </button>
+
+                <!-- Reset Button -->
+                <button type="button" @click="resetQuery()" class="text-xs text-zinc-400 hover:text-zinc-200 bg-zinc-900/60 hover:bg-zinc-800 px-3 py-1.5 rounded-lg border border-zinc-800 transition-colors" :title="t('reset')">
+                    <span x-text="t('reset')">Reset</span>
+                </button>
             </div>
         </header>
 
-        <!-- Main Dashboard -->
-        <div class="glass-panel rounded-2xl shadow-2xl p-6 md:p-8 mb-8">
-            
-            <!-- Mode Selection -->
-            <div class="flex flex-wrap gap-3 mb-10 border-b border-zinc-800 pb-6">
-                <template x-for="mode in ['FLIGHT_ONLY', 'ACCOMMODATION_ONLY', 'COMBINED']">
-                    <button @click="query.mode = mode" 
-                            class="px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 border"
-                            :class="query.mode === mode ? 'bg-zinc-800 border-zinc-600 text-white shadow-sm' : 'border-transparent text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50'">
-                        <span x-text="mode.replace('_', ' ')"></span>
+        <!-- Collapsible Search History Drawer / Quick-Chips Bar -->
+        <div x-show="showHistory" x-collapse x-cloak class="mb-4 glass-panel rounded-2xl p-4 border border-zinc-800/90 shadow-2xl">
+            <div class="flex justify-between items-center mb-3 pb-2 border-b border-zinc-800/80">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-2">
+                    <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <span x-text="t('recentSearches')">Ricerche Precedenti nel Database</span>
+                </h3>
+                <div class="flex items-center gap-3">
+                    <button @click="clearHistory()" x-show="historyList.length > 0" class="text-[11px] text-rose-400 hover:text-rose-300 hover:underline flex items-center gap-1">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        <span x-text="t('clearHistory')">Svuota cronologia</span>
                     </button>
+                    <button @click="showHistory = false" class="text-zinc-500 hover:text-zinc-300 text-sm px-1.5 py-0.5 rounded hover:bg-zinc-800">✕</button>
+                </div>
+            </div>
+            
+            <div x-show="loadingHistory" class="text-xs text-zinc-500 py-3 text-center" x-text="t('loadingHistory')">Caricamento cronologia da Redis...</div>
+            <div x-show="!loadingHistory && historyList.length === 0" class="text-xs text-zinc-500 py-3 text-center" x-text="t('noHistory')">Nessuna ricerca precedente salvata nel database.</div>
+            
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 max-h-60 overflow-y-auto pr-1">
+                <template x-for="item in historyList" :key="item.id">
+                    <div @click="applyHistoryItem(item)" 
+                         class="p-3 rounded-xl bg-zinc-950/60 hover:bg-zinc-900 border border-zinc-800/80 hover:border-blue-500/50 cursor-pointer transition-all group shadow-sm">
+                        <div class="flex justify-between items-start gap-1">
+                            <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded uppercase font-mono tracking-wider"
+                                  :class="item.query.mode === 'COMBINED' ? 'bg-blue-950/80 text-blue-300 border border-blue-800/50' : (item.query.mode === 'FLIGHT_ONLY' ? 'bg-indigo-950/80 text-indigo-300 border border-indigo-800/50' : 'bg-emerald-950/80 text-emerald-300 border border-emerald-800/50')"
+                                  x-text="item.query.mode === 'COMBINED' ? 'SMART' : (item.query.mode === 'FLIGHT_ONLY' ? 'VOLI' : 'HOTEL')">
+                            </span>
+                            <span class="text-[10px] text-zinc-500 font-mono-num" x-text="formatTimestamp(item.timestamp)"></span>
+                        </div>
+                        <div class="text-xs font-bold text-zinc-200 mt-1.5 group-hover:text-blue-300 transition-colors flex items-center gap-1">
+                            <span x-text="item.query.origin || 'Any'"></span>
+                            <span class="text-zinc-500 font-normal">➔</span>
+                            <span x-text="item.query.destination || item.query.hotel_city"></span>
+                        </div>
+                        <div class="flex justify-between items-center text-[11px] text-zinc-400 mt-1.5 font-mono-num pt-1 border-t border-zinc-900">
+                            <span x-text="item.query.date_from + (item.query.date_to ? ' ➔ ' + item.query.date_to : '')"></span>
+                            <span x-show="item.best_price" class="text-emerald-400 font-bold" x-text="'€' + item.best_price.toFixed(2)"></span>
+                        </div>
+                    </div>
                 </template>
             </div>
+        </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <!-- Main Dashboard Card -->
+        <div class="glass-panel rounded-2xl shadow-2xl p-4 sm:p-6 mb-6">
+            
+            <!-- Segmented Mode Selection (Tactile, Accessible) -->
+            <div class="mb-6 border-b border-zinc-800/80 pb-5">
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-2.5" x-text="t('searchMode')">Modalità di Ricerca</label>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-zinc-950/60 p-1.5 rounded-xl border border-zinc-800/60">
+                    <button type="button" @click="query.mode = 'FLIGHT_ONLY'"
+                            class="flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-150"
+                            :class="query.mode === 'FLIGHT_ONLY' ? 'bg-zinc-800 text-white shadow-md border border-zinc-700/80' : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/40'">
+                        <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+                        <span x-text="t('flightOnly')">Solo Voli</span>
+                    </button>
+                    <button type="button" @click="query.mode = 'ACCOMMODATION_ONLY'"
+                            class="flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-150"
+                            :class="query.mode === 'ACCOMMODATION_ONLY' ? 'bg-zinc-800 text-white shadow-md border border-zinc-700/80' : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/40'">
+                        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                        <span x-text="t('accommodationOnly')">Solo Alloggi</span>
+                    </button>
+                    <button type="button" @click="query.mode = 'COMBINED'"
+                            class="flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-150 relative"
+                            :class="query.mode === 'COMBINED' ? 'bg-blue-600/20 text-blue-300 shadow-md border border-blue-500/50' : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/40'">
+                        <span class="relative flex h-2 w-2">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
+                            <span class="relative inline-flex rounded-full h-2 w-2 bg-blue-500"></span>
+                        </span>
+                        <span x-text="t('smartPairing')">Smart Pairing (Volo + Hotel)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Main Inputs Grid (Strict 8pt spacing) -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5">
                 
-                <!-- Left Column: Locations -->
-                <div class="lg:col-span-5 space-y-5">
-                    <h3 class="text-xs font-bold tracking-widest text-zinc-500 uppercase mb-4 flex items-center"><span class="w-4 h-[1px] bg-zinc-600 mr-2"></span> Vectors</h3>
+                <!-- Column 1: Vectors & Hubs -->
+                <div class="lg:col-span-5 space-y-3.5">
+                    <h3 class="text-xs font-bold tracking-widest text-zinc-400 uppercase flex items-center">
+                        <span class="w-2.5 h-[2px] bg-blue-500 mr-2 rounded"></span> <span x-text="t('vectorsTitle')">Vettori & Destinazioni</span>
+                    </h3>
                     
                     <div x-show="query.mode !== 'ACCOMMODATION_ONLY'" x-collapse>
-                        <label class="block text-xs font-medium text-zinc-400 mb-1.5">Origin <span class="text-zinc-600 font-normal">(IATA, comma-separated)</span></label>
-                        <input type="text" x-model="query.origin" class="w-full input-dark rounded-lg px-4 py-3 text-sm" placeholder="e.g. CRL, BRU">
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-xs font-semibold text-zinc-300"><span x-text="t('originLabel')">Origine</span> <span class="text-zinc-500 font-normal" x-text="'(' + t('originHint') + ')'"></span></label>
+                            <span class="text-[10px] text-blue-400/80 cursor-pointer hover:underline" @click="query.origin = 'CRL, BRU'">es. CRL, BRU</span>
+                        </div>
+                        <input type="text" x-model="query.origin" class="w-full input-dark rounded-xl px-3.5 py-2 text-sm uppercase placeholder:normal-case font-mono-num" placeholder="es. CRL, BRU">
+                        <p class="text-[11px] text-zinc-500 mt-1" x-text="t('originSub')">Supporta aeroporti multipli separati da virgola</p>
                     </div>
                     
                     <div>
-                        <label class="block text-xs font-medium text-zinc-400 mb-1.5" x-text="query.mode === 'COMBINED' ? 'Flight Destination (IATA)' : 'Destination'"></label>
-                        <input type="text" x-model="query.destination" class="w-full input-dark rounded-lg px-4 py-3 text-sm" placeholder="e.g. BGY">
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-xs font-semibold text-zinc-300" x-text="query.mode === 'COMBINED' ? t('flightDest') : t('mainDest')"></label>
+                            <span class="text-[10px] text-blue-400/80 cursor-pointer hover:underline" @click="query.destination = 'BGY'; if(query.mode==='COMBINED') query.hotel_city = 'Bergamo'">es. BGY</span>
+                        </div>
+                        <input type="text" x-model="query.destination" class="w-full input-dark rounded-xl px-3.5 py-2 text-sm uppercase placeholder:normal-case font-mono-num" placeholder="es. BGY o MIL">
+                        <p class="text-[11px] text-zinc-500 mt-1" x-text="t('metroHint')">I codici metro come MIL o LON interrogano tutti gli scali dell'area</p>
                     </div>
                     
                     <div x-show="query.mode === 'COMBINED'" x-collapse x-cloak>
-                        <label class="block text-xs font-medium text-zinc-400 mb-1.5">Accommodation City</label>
-                        <input type="text" x-model="query.hotel_city" class="w-full input-dark rounded-lg px-4 py-3 text-sm" placeholder="e.g. Bergamo, Milano">
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-xs font-semibold text-zinc-300"><span x-text="t('hotelCity')">Città Alloggio</span> <span class="text-emerald-400 text-[9px] font-mono">HOTEL DESTINATION</span></label>
+                            <span class="text-[10px] text-emerald-400/80 cursor-pointer hover:underline" @click="query.hotel_city = 'Bergamo'">Bergamo</span>
+                        </div>
+                        <input type="text" x-model="query.hotel_city" class="w-full input-dark rounded-xl px-3.5 py-2 text-sm placeholder:normal-case" placeholder="es. Bergamo, Milano">
                     </div>
                 </div>
 
-                <!-- Middle Column: Timeline -->
-                <div class="lg:col-span-4 space-y-5">
-                    <h3 class="text-xs font-bold tracking-widest text-zinc-500 uppercase mb-4 flex items-center"><span class="w-4 h-[1px] bg-zinc-600 mr-2"></span> Timeline</h3>
+                <!-- Column 2: Timeline & Matrix Window -->
+                <div class="lg:col-span-4 space-y-3.5">
+                    <h3 class="text-xs font-bold tracking-widest text-zinc-400 uppercase flex items-center">
+                        <span class="w-2.5 h-[2px] bg-indigo-500 mr-2 rounded"></span> <span x-text="t('matrixTitle')">Finestra Matrix</span>
+                    </h3>
                     
                     <div>
-                        <label class="block text-xs font-medium text-zinc-400 mb-1.5">Search Window (Start)</label>
-                        <input type="date" x-model="query.date_from" class="w-full input-dark rounded-lg px-4 py-3 text-sm text-zinc-300">
+                        <label class="block text-xs font-semibold text-zinc-300 mb-1"><span x-text="t('startDate')">Data Inizio</span> <span class="text-zinc-500 font-normal" x-text="'(' + t('fixedDate') + ')'"></span></label>
+                        <input type="date" x-model="query.date_from" :min="todayDate" class="w-full input-dark rounded-xl px-3.5 py-2 text-sm text-zinc-200 font-mono-num">
                     </div>
                     
                     <div>
-                        <label class="block text-xs font-medium text-zinc-400 mb-1.5 flex justify-between">
-                            <span>Search Window (End)</span>
-                            <span class="text-zinc-600 font-normal text-[10px] uppercase mt-0.5">Optional</span>
-                        </label>
-                        <input type="date" x-model="query.date_to" class="w-full input-dark rounded-lg px-4 py-3 text-sm text-zinc-300">
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-xs font-semibold text-zinc-300" x-text="t('endDate')">Data Fine (Finestra Flessibile)</label>
+                            <span class="text-zinc-500 text-[10px] uppercase" x-text="t('optional')">Opzionale</span>
+                        </div>
+                        <input type="date" x-model="query.date_to" :min="query.date_from || todayDate" class="w-full input-dark rounded-xl px-3.5 py-2 text-sm text-zinc-200 font-mono-num">
+                        <p class="text-[11px] text-zinc-400 mt-1 flex items-center gap-1" x-show="matrixDaysCount > 1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-indigo-400"></span>
+                            <span><span x-text="t('activeWindow')">Finestra attiva:</span> <strong class="text-indigo-300 font-mono-num" x-text="matrixDaysCount"></strong> <span x-text="t('permutedDays')">giorni permutati</span></span>
+                            <span x-show="matrixDaysCount >= 30" class="text-[10px] text-amber-400 font-semibold">(Max 30)</span>
+                        </p>
                     </div>
                 </div>
 
-                <!-- Right Column: Specs -->
-                <div class="lg:col-span-3 space-y-5">
-                    <h3 class="text-xs font-bold tracking-widest text-zinc-500 uppercase mb-4 flex items-center"><span class="w-4 h-[1px] bg-zinc-600 mr-2"></span> Specs</h3>
+                <!-- Column 3: Specs & Budget -->
+                <div class="lg:col-span-3 space-y-3.5">
+                    <h3 class="text-xs font-bold tracking-widest text-zinc-400 uppercase flex items-center">
+                        <span class="w-2.5 h-[2px] bg-emerald-500 mr-2 rounded"></span> <span x-text="t('specsTitle')">Specifiche</span>
+                    </h3>
                     
-                    <div class="flex space-x-3">
-                        <div class="flex-1">
-                            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Adults</label>
-                            <input type="number" x-model="query.adults" min="1" class="w-full input-dark rounded-lg px-3 py-3 text-sm text-center">
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-xs font-semibold text-zinc-300 mb-1" x-text="t('adults')">Adulti</label>
+                            <input type="number" x-model.number="query.adults" min="1" max="8" class="w-full input-dark rounded-xl px-2.5 py-2 text-sm text-center font-mono-num">
                         </div>
-                        <div class="flex-1" x-show="query.mode !== 'FLIGHT_ONLY'" x-collapse>
-                            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Nights</label>
-                            <input type="number" x-model="query.nights" min="1" class="w-full input-dark rounded-lg px-3 py-3 text-sm text-center">
+                        <div x-show="query.mode !== 'FLIGHT_ONLY'" x-collapse>
+                            <label class="block text-xs font-semibold text-zinc-300 mb-1" x-text="t('nights')">Notti</label>
+                            <input type="number" x-model.number="query.nights" min="1" max="30" class="w-full input-dark rounded-xl px-2.5 py-2 text-sm text-center font-mono-num">
                         </div>
                     </div>
                     
-                    <div class="flex-1" x-show="query.mode !== 'FLIGHT_ONLY'" x-collapse>
-                        <label class="block text-xs font-medium text-zinc-400 mb-1.5">Rooms</label>
-                        <input type="number" x-model="query.rooms" min="1" class="w-full input-dark rounded-lg px-3 py-3 text-sm text-center">
+                    <div x-show="query.mode !== 'FLIGHT_ONLY'" x-collapse>
+                        <label class="block text-xs font-semibold text-zinc-300 mb-1" x-text="t('rooms')">Camere</label>
+                        <input type="number" x-model.number="query.rooms" min="1" max="5" class="w-full input-dark rounded-xl px-2.5 py-2 text-sm text-center font-mono-num">
                     </div>
 
-                    <div class="flex-1" x-show="query.mode !== 'ACCOMMODATION_ONLY'">
-                        <label class="block text-xs font-medium text-zinc-400 mb-1.5">Max Flight Price (€)</label>
-                        <input type="number" x-model="query.max_price_eur" placeholder="e.g. 150" class="w-full input-dark rounded-lg px-3 py-3 text-sm text-center">
+                    <div x-show="query.mode !== 'ACCOMMODATION_ONLY'">
+                        <label class="block text-xs font-semibold text-zinc-300 mb-1" x-text="t('maxPrice')">Max Prezzo Volo (€)</label>
+                        <div class="relative">
+                            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 text-sm font-mono">€</span>
+                            <input type="number" x-model="query.max_price_eur" placeholder="es. 150" class="w-full input-dark rounded-xl pl-8 pr-3 py-2 text-sm text-center font-mono-num">
+                        </div>
                     </div>
                 </div>
             </div>
 
             <!-- Global Optimization & Filter Strip -->
-            <div class="mt-6 pt-5 border-t border-zinc-800/50 flex flex-wrap items-center justify-between gap-4">
-                <div class="flex items-center space-x-3" x-show="query.mode !== 'ACCOMMODATION_ONLY'">
-                    <input type="checkbox" id="direct_only" x-model="query.direct_flights_only" class="w-4 h-4 rounded bg-zinc-900 border-zinc-700 text-blue-600 focus:ring-blue-500 focus:ring-offset-zinc-950">
-                    <label for="direct_only" class="text-xs font-medium text-zinc-300 cursor-pointer">
-                        Direct Flights Only <span class="text-zinc-500">(Scarta scali e vettori intercontinentali tipo Emirates)</span>
-                    </label>
-                </div>
+            <div class="mt-6 pt-4 border-t border-zinc-800/80 space-y-3.5">
                 
-                <div class="flex items-center space-x-4" x-show="query.mode !== 'FLIGHT_ONLY'">
-                    <label class="text-xs font-medium text-zinc-400">Hotel Category:</label>
-                    <select x-model="query.min_stars" class="input-dark rounded-lg px-2.5 py-1.5 text-xs">
-                        <option value="">Any Classification</option>
-                        <option value="3">3+ Stars</option>
-                        <option value="4">4+ Stars</option>
-                        <option value="5">5 Stars Premium</option>
-                    </select>
+                <!-- Quick Toggles (Direct flights, Breakfast) -->
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center space-x-2.5" x-show="query.mode !== 'ACCOMMODATION_ONLY'">
+                        <input type="checkbox" id="direct_only" x-model="query.direct_flights_only" class="w-4 h-4 rounded bg-zinc-900 border-zinc-700 text-blue-600 focus:ring-blue-500 focus:ring-offset-zinc-950">
+                        <label for="direct_only" class="text-xs font-medium text-zinc-300 cursor-pointer flex items-center gap-1.5">
+                            <span x-text="t('directFlights')">Voli Diretti (Anti-Scali)</span>
+                            <span class="text-[10px] text-zinc-500" x-text="'(' + t('antiTransits') + ')'"></span>
+                        </label>
+                    </div>
+
+                    <div class="flex items-center space-x-2.5" x-show="query.mode !== 'FLIGHT_ONLY'">
+                        <input type="checkbox" id="bf_only" x-model="query.breakfast_included" class="w-4 h-4 rounded bg-zinc-900 border-zinc-700 text-emerald-600 focus:ring-emerald-500 focus:ring-offset-zinc-950">
+                        <label for="bf_only" class="text-xs font-medium text-zinc-300 cursor-pointer flex items-center gap-1.5">
+                            <span x-text="t('breakfastIncluded')">Colazione Inclusa</span>
+                            <span class="text-[10px] bg-emerald-950/60 text-emerald-400 px-1.5 py-0.5 rounded border border-emerald-800/40">Breakfast</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Advanced Hotel Filters (Dropdowns & Facility Pills) -->
+                <div class="flex flex-wrap items-center gap-3 pt-3 border-t border-zinc-800/40" x-show="query.mode !== 'FLIGHT_ONLY'">
+                    <div class="flex items-center space-x-2">
+                        <label class="text-xs font-medium text-zinc-400" x-text="t('starsLabel')">Classificazione:</label>
+                        <select x-model="query.min_stars" class="input-dark rounded-xl px-2.5 py-1.5 text-xs text-zinc-200">
+                            <option value="" x-text="t('allStars')">Tutte le stelle</option>
+                            <option value="3" x-text="t('stars3')">3+ Stelle ★★★</option>
+                            <option value="4" x-text="t('stars4')">4+ Stelle ★★★★</option>
+                            <option value="5" x-text="t('stars5')">5 Stelle Premium ★★★★★</option>
+                        </select>
+                    </div>
+
+                    <div class="flex items-center space-x-2">
+                        <label class="text-xs font-medium text-zinc-400" x-text="t('distanceLabel')">Distanza Centro:</label>
+                        <select x-model="query.max_distance_km" class="input-dark rounded-xl px-2.5 py-1.5 text-xs text-zinc-200">
+                            <option value="" x-text="t('anyDistance')">Qualsiasi distanza</option>
+                            <option value="1.0" x-text="t('dist1km')">≤ 1 km (Centro Storico)</option>
+                            <option value="3.0" x-text="t('dist3km')">≤ 3 km</option>
+                            <option value="5.0" x-text="t('dist5km')">≤ 5 km</option>
+                            <option value="10.0" x-text="t('dist10km')">≤ 10 km</option>
+                        </select>
+                    </div>
+
+                    <div class="flex items-center space-x-2">
+                        <label class="text-xs font-medium text-zinc-400" x-text="t('bedLabel')">Letto:</label>
+                        <select x-model="query.bed_type" class="input-dark rounded-xl px-2.5 py-1.5 text-xs text-zinc-200">
+                            <option value="" x-text="t('anyBed')">Qualsiasi tipo</option>
+                            <option value="double" x-text="t('bedDouble')">Matrimoniale</option>
+                            <option value="twin" x-text="t('bedTwin')">Due Letti Singoli</option>
+                            <option value="single" x-text="t('bedSingle')">Singolo</option>
+                        </select>
+                    </div>
+
+                    <!-- Facilities Pills with SVGs -->
+                    <div class="flex items-center flex-wrap gap-1.5 sm:ml-auto">
+                        <span class="text-[11px] font-medium text-zinc-500 mr-1" x-text="t('services')">Servizi:</span>
+                        <template x-for="fac in [
+                            {id: 'wifi', label: 'WiFi', icon: 'M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.393 9.393c5.857-5.857 15.355-5.857 21.213 0'},
+                            {id: 'parking', label: 'Parking', icon: 'M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4'},
+                            {id: 'ac', label: 'A/C', icon: 'M13 10V3L4 14h7v7l9-11h-7z'},
+                            {id: 'pool', label: 'Pool', icon: 'M4 16l4 4 4-4 4 4 4-4M4 12l4 4 4-4 4 4 4-4'},
+                            {id: 'fitness', label: 'Gym', icon: 'M3 6h18M3 18h18M8 6v12M16 6v12'}
+                        ]">
+                            <button type="button" @click="toggleFacility(fac.id)"
+                                    class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border transition-all duration-150"
+                                    :class="(query.facilities || []).includes(fac.id) ? 'bg-blue-600/30 border-blue-500 text-blue-300 shadow-sm' : 'bg-zinc-900 border-zinc-700/60 text-zinc-400 hover:text-zinc-200 hover:border-zinc-600'">
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" :d="fac.icon"/></svg>
+                                <span x-text="fac.label"></span>
+                            </button>
+                        </template>
+                    </div>
                 </div>
             </div>
 
-            <!-- Execute Button -->
-            <div class="mt-10 flex justify-end">
+            <!-- Primary Execute Action -->
+            <div class="mt-6 flex flex-col sm:flex-row justify-between items-center gap-3 pt-4 border-t border-zinc-800/80">
+                <div class="text-xs text-zinc-400 flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-blue-400"></span>
+                    <span x-text="t('throttlingActive')">Throttling attivo: 500ms tra richieste anti-429</span>
+                </div>
                 <button @click="executeSearch" :disabled="loading" 
-                        class="glow-button text-white px-8 py-3.5 rounded-xl font-semibold text-sm flex items-center space-x-3 disabled:opacity-60 disabled:cursor-not-allowed">
-                    <span x-show="!loading" class="tracking-wide">EXECUTE MATRIX</span>
-                    <span x-show="loading" x-cloak class="tracking-wide flex items-center">
-                        <svg class="animate-spin -ml-1 mr-3 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-                        COMPUTING VECTORS...
+                        class="w-full sm:w-auto glow-button text-white px-8 py-3 rounded-xl font-bold text-sm tracking-wide flex items-center justify-center space-x-2.5 disabled:opacity-60 disabled:cursor-not-allowed">
+                    <span x-show="!loading" class="flex items-center gap-2">
+                        <svg class="w-4 h-4 text-blue-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                        <span x-text="t('executeMatrix')">EXECUTE MATRIX</span>
+                    </span>
+                    <span x-show="loading" x-cloak class="flex items-center gap-2">
+                        <svg class="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                        <span x-text="loadingStepMessage">COMPUTING VECTORS...</span>
                     </span>
                 </button>
             </div>
         </div>
 
-        <!-- Results Data Table -->
-        <div class="glass-panel rounded-2xl shadow-xl overflow-hidden" x-show="results !== null" x-cloak x-transition.opacity>
-            <div class="px-6 py-5 border-b border-zinc-800 flex justify-between items-center bg-zinc-900/50">
-                <h2 class="text-lg font-semibold tracking-tight text-white">Execution Output</h2>
-                <span class="text-xs font-medium px-2.5 py-1 rounded-md" 
-                      :class="cached ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'"
-                      x-text="cached ? '100% SERVED FROM CACHE' : 'LIVE FETCH EXECUTED'">
-                </span>
+        <!-- Skeleton Loader Screen (Zero Layout Shift, Doherty Threshold <400ms) -->
+        <div class="glass-panel rounded-2xl shadow-xl overflow-hidden mb-6 p-5 space-y-4" x-show="loading" x-cloak x-transition.opacity>
+            <div class="flex justify-between items-center pb-3 border-b border-zinc-800/60">
+                <div class="h-5 w-44 skeleton-shimmer rounded-lg"></div>
+                <div class="h-5 w-28 skeleton-shimmer rounded-lg"></div>
+            </div>
+            <div class="space-y-3">
+                <template x-for="i in [1, 2, 3]">
+                    <div class="p-3.5 rounded-xl bg-zinc-900/40 border border-zinc-800/40 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+                        <div class="space-y-1.5 flex-1">
+                            <div class="h-4 w-52 skeleton-shimmer rounded-md"></div>
+                            <div class="h-3 w-36 skeleton-shimmer rounded-md"></div>
+                        </div>
+                        <div class="h-6 w-20 skeleton-shimmer rounded-md"></div>
+                        <div class="h-9 w-44 skeleton-shimmer rounded-lg"></div>
+                    </div>
+                </template>
+            </div>
+        </div>
+
+        <!-- Actionable Error Banner -->
+        <div x-show="errorMessage" x-cloak x-transition.opacity
+             class="glass-panel rounded-2xl border border-rose-500/30 bg-rose-950/20 p-4 mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center flex-shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                </div>
+                <div>
+                    <h4 class="text-sm font-bold text-rose-200" x-text="t('commError')">Errore di Comunicazione</h4>
+                    <p class="text-xs text-rose-300/80 mt-0.5" x-text="errorMessage"></p>
+                </div>
+            </div>
+            <button @click="executeSearch()" class="px-3.5 py-1.5 bg-rose-600/30 hover:bg-rose-600/50 text-rose-200 text-xs font-semibold rounded-lg border border-rose-500/40 transition-colors" x-text="t('retry')">
+                Riprova
+            </button>
+        </div>
+
+        <!-- Results Output Section (Desktop Table + Mobile Cards) -->
+        <div class="glass-panel rounded-2xl shadow-xl overflow-hidden mb-6" x-show="!loading && results !== null" x-cloak x-transition.opacity>
+            
+            <!-- Results Meta & Header Bar -->
+            <div class="px-5 py-4 border-b border-zinc-800 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-zinc-900/50">
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <h2 class="text-base font-bold tracking-tight text-white" x-text="t('outputTitle')">Execution Output</h2>
+                    <span class="text-xs font-medium text-zinc-400 font-mono-num" x-text="'(' + filteredResults.length + ' ' + t('resultsCount') + ')'"></span>
+                    <span x-show="query.mode === 'COMBINED'" class="text-[9px] font-bold uppercase tracking-widest bg-blue-900/30 text-blue-400 border border-blue-700/40 px-2 py-0.5 rounded">
+                        Smart Pairing Mode
+                    </span>
+                </div>
+                
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-semibold px-2.5 py-1 rounded-md" 
+                          :class="cached ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'"
+                          x-text="cached ? t('cachedAof') : t('liveFetch')">
+                    </span>
+                </div>
+            </div>
+
+            <!-- View Category Filters & Sorting Bar -->
+            <div class="px-5 py-2.5 border-b border-zinc-800/60 bg-zinc-950/40 flex flex-wrap justify-between items-center gap-2.5" x-show="results && results.length > 0">
+                <div class="flex items-center gap-1.5">
+                    <span class="text-xs text-zinc-500 font-medium" x-text="t('filterLabel')">Filtra:</span>
+                    <button type="button" @click="filterCategory = 'ALL'"
+                            class="px-2.5 py-1 text-xs rounded-md transition-colors font-medium"
+                            :class="filterCategory === 'ALL' ? 'bg-zinc-800 text-white border border-zinc-700' : 'text-zinc-400 hover:text-zinc-200'"
+                            x-text="t('filterAll')">
+                        Tutti
+                    </button>
+                    <button type="button" @click="filterCategory = 'PACKAGE'" x-show="hasPackages"
+                            class="px-2.5 py-1 text-xs rounded-md transition-colors font-medium flex items-center gap-1"
+                            :class="filterCategory === 'PACKAGE' ? 'bg-blue-600/30 text-blue-300 border border-blue-500' : 'text-zinc-400 hover:text-zinc-200'">
+                        <span x-text="t('filterPackages')">Pacchetti</span>
+                        <span class="text-[10px] px-1 rounded bg-blue-900/50" x-text="packageCount"></span>
+                    </button>
+                    <button type="button" @click="filterCategory = 'FLIGHT'"
+                            class="px-2.5 py-1 text-xs rounded-md transition-colors font-medium flex items-center gap-1"
+                            :class="filterCategory === 'FLIGHT' ? 'bg-zinc-800 text-white border border-zinc-700' : 'text-zinc-400 hover:text-zinc-200'">
+                        <span x-text="t('filterFlights')">Voli</span>
+                        <span class="text-[10px] px-1 rounded bg-zinc-800" x-text="flightCount"></span>
+                    </button>
+                    <button type="button" @click="filterCategory = 'ACCOMMODATION'"
+                            class="px-2.5 py-1 text-xs rounded-md transition-colors font-medium flex items-center gap-1"
+                            :class="filterCategory === 'ACCOMMODATION' ? 'bg-zinc-800 text-white border border-zinc-700' : 'text-zinc-400 hover:text-zinc-200'">
+                        <span x-text="t('filterHotels')">Alloggi</span>
+                        <span class="text-[10px] px-1 rounded bg-zinc-800" x-text="hotelCount"></span>
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <span class="text-xs text-zinc-500 font-medium" x-text="t('sortLabel')">Ordina:</span>
+                    <select x-model="sortBy" class="input-dark rounded-lg px-2.5 py-1 text-xs text-zinc-200 min-h-[30px]">
+                        <option value="price_asc" x-text="t('sortPriceAsc')">Prezzo (Min → Max)</option>
+                        <option value="price_desc" x-text="t('sortPriceDesc')">Prezzo (Max → Min)</option>
+                        <option value="score_desc" x-text="t('sortScoreDesc')">Miglior Valutazione</option>
+                        <option value="dist_asc" x-text="t('sortDistAsc')">Più vicino al centro</option>
+                    </select>
+                </div>
             </div>
             
-            <div class="overflow-x-auto">
+            <!-- Desktop High-Density Table (Hidden on small screens) -->
+            <div class="hidden lg:block overflow-x-auto">
                 <table class="w-full text-left border-collapse">
                     <thead>
-                        <tr class="bg-zinc-950/80 text-[10px] uppercase tracking-widest text-zinc-500">
-                            <th class="px-6 py-4 font-semibold">Asset / Provider</th>
-                            <th class="px-6 py-4 font-semibold">Identifier</th>
-                            <th class="px-6 py-4 font-semibold">Timing</th>
-                            <th class="px-6 py-4 font-semibold text-right">Value (EUR)</th>
-                            <th class="px-6 py-4 font-semibold text-center">Action</th>
+                        <tr class="bg-zinc-950/80 text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800/80">
+                            <th class="px-5 py-3 font-bold" x-text="t('colProvider')">Asset / Provider</th>
+                            <th class="px-5 py-3 font-bold" x-text="t('colDetails')">Dettagli Tratta / Struttura</th>
+                            <th class="px-5 py-3 font-bold" x-text="t('colTiming')">Timing / Soggiorno</th>
+                            <th class="px-5 py-3 font-bold text-right" x-text="t('colPrice')">Valore (EUR)</th>
+                            <th class="px-5 py-3 font-bold text-center" x-text="t('colAction')">Acquisto (0% Markup)</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-zinc-800/60">
-                        <template x-for="deal in results" :key="deal.id">
-                            <tr class="transition duration-150 relative"
-                                :class="deal.is_best ? 'bg-amber-500/5 hover:bg-amber-500/10' : 'hover:bg-zinc-800/30'">
-                                <!-- Absolute left border for best deal -->
-                                <div x-show="deal.is_best" class="absolute left-0 top-0 bottom-0 w-1 bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.5)]"></div>
+                        <template x-for="(deal, index) in filteredResults" :key="(deal.id || '') + '_' + index">
+                            <tr class="transition-colors duration-150 relative"
+                                :class="deal.is_best ? 'bg-amber-500/5 hover:bg-amber-500/10' : (deal.deal_type === 'package' ? 'bg-blue-950/10 hover:bg-blue-900/20' : 'hover:bg-zinc-800/30')">
+                                <!-- Amber highlight line for best deal -->
+                                <div x-show="deal.is_best" class="absolute left-0 top-0 bottom-0 w-1 bg-amber-500 shadow-[0_0_12px_rgba(245,158,11,0.6)]"></div>
+                                <div x-show="!deal.is_best && deal.deal_type === 'package'" class="absolute left-0 top-0 bottom-0 w-1 bg-blue-500/60"></div>
                                 
-                                <td class="px-6 py-5">
+                                <td class="px-5 py-4">
                                     <div class="flex items-center">
-                                        <div class="text-sm font-bold text-zinc-100" x-text="deal.sub_provider || (deal.provider.includes('Flight') ? 'Flight Vector' : 'Accommodation')"></div>
-                                        <span x-show="deal.is_best" class="ml-3 text-[9px] font-bold uppercase tracking-widest bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded-full border border-amber-500/30 animate-pulse">Absolute Best</span>
+                                        <div class="text-sm font-bold text-zinc-100" x-text="deal.sub_provider || (deal.deal_type === 'flight' ? 'Flight Vector' : (deal.deal_type === 'package' ? 'Smart Package' : 'Accommodation'))"></div>
+                                        <span x-show="deal.is_best && deal.deal_type === 'package'" class="ml-2.5 text-[9px] font-extrabold uppercase tracking-widest bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded-full border border-amber-500/40 shadow-sm animate-pulse" x-text="t('bestPkgBadge')">Absolute Best Package</span>
+                                        <span x-show="deal.is_best && deal.deal_type !== 'package'" class="ml-2.5 text-[9px] font-extrabold uppercase tracking-widest bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded-full border border-amber-500/40" x-text="t('bestBadge')">Absolute Best</span>
                                     </div>
-                                    <div class="text-xs text-zinc-500 mt-1" x-text="deal.provider"></div>
+                                    <div class="text-xs text-zinc-500 mt-1 flex items-center gap-1.5">
+                                        <span x-text="deal.provider"></span>
+                                        <span x-show="deal.deal_type === 'package'" class="text-[9px] font-bold bg-blue-950/80 text-blue-400 px-1.5 py-0.2 rounded border border-blue-800/50">COMBINED</span>
+                                    </div>
                                 </td>
-                                <td class="px-6 py-5">
-                                    <div class="text-sm font-semibold text-blue-400" x-text="deal.flight_number || deal.accommodation_name"></div>
+
+                                <td class="px-5 py-4">
+                                    <div class="text-sm font-semibold text-blue-400 flex items-center gap-1.5">
+                                        <span x-text="deal.flight_number || deal.accommodation_name"></span>
+                                        <span x-show="deal.deal_type === 'package' && deal.accommodation_name" class="text-zinc-300 font-normal text-xs" x-text="'+ ' + deal.accommodation_name"></span>
+                                    </div>
                                     <div class="text-[11px] text-zinc-400 mt-1 font-medium" x-show="deal.matrix_context" x-text="deal.matrix_context.replace('➔', 'to')"></div>
                                 </td>
-                                <td class="px-6 py-5 text-sm font-mono text-zinc-300" x-text="deal.departure_time || 'Check-in'"></td>
-                                <td class="px-6 py-5 text-right">
-                                    <div class="text-xl font-bold tracking-tight" :class="deal.is_best ? 'text-amber-400' : 'text-white'" x-text="'€' + deal.price_eur.toFixed(2)"></div>
+
+                                <td class="px-5 py-4 text-xs font-mono-num text-zinc-300">
+                                    <span x-text="deal.departure_time ? deal.departure_time + ' dep' : 'Check-in'"></span>
                                 </td>
-                                <td class="px-6 py-5 text-center">
-                                    <a :href="deal.deep_link" target="_blank" class="inline-flex items-center justify-center px-5 py-2 text-xs font-bold text-zinc-200 bg-zinc-800 hover:bg-zinc-700 hover:text-white rounded-lg transition-all border border-zinc-700 hover:border-zinc-500"
-                                       :class="deal.is_best ? 'bg-amber-600/20 border-amber-500/50 hover:bg-amber-600/40 hover:border-amber-400 text-amber-200' : ''">
-                                        ACQUIRE
-                                    </a>
+
+                                <td class="px-5 py-4 text-right font-mono-num">
+                                    <div class="text-lg font-bold tracking-tight" :class="deal.is_best ? 'text-amber-400' : 'text-white'" x-text="'€' + deal.price_eur.toFixed(2)"></div>
+                                    <div x-show="deal.package_details" class="text-[10px] text-zinc-400 mt-0.5 font-mono-num">
+                                        Volo €<span x-text="deal.package_details ? deal.package_details.flight_price.toFixed(2) : ''"></span> + Hotel €<span x-text="deal.package_details ? deal.package_details.hotel_price.toFixed(2) : ''"></span>
+                                    </div>
+                                </td>
+
+                                <td class="px-5 py-4 text-center">
+                                    <template x-if="deal.deal_type === 'package' && deal.package_details">
+                                        <div class="flex flex-col gap-1.5 min-w-[145px]">
+                                            <a :href="deal.package_details.flight_link" target="_blank"
+                                               class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-[11px] font-bold text-blue-200 bg-blue-900/40 hover:bg-blue-800/70 rounded-lg transition-all border border-blue-700/60 hover:border-blue-500 shadow-sm"
+                                               :aria-label="t('voloBtn')">
+                                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+                                                <span x-text="t('voloBtn')">VOLO (0% OTA)</span>
+                                            </a>
+                                            <a :href="deal.package_details.hotel_link" target="_blank"
+                                               class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-[11px] font-bold text-emerald-200 bg-emerald-900/40 hover:bg-emerald-800/70 rounded-lg transition-all border border-emerald-700/60 hover:border-emerald-500 shadow-sm"
+                                               :aria-label="t('hotelBtn')">
+                                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                                                <span x-text="t('hotelBtn')">HOTEL (BOOKING)</span>
+                                            </a>
+                                        </div>
+                                    </template>
+                                    <template x-if="deal.deal_type !== 'package'">
+                                        <a :href="deal.deep_link" target="_blank" class="inline-flex items-center justify-center px-4 py-2 text-xs font-bold text-zinc-200 bg-zinc-800 hover:bg-zinc-700 hover:text-white rounded-lg transition-all border border-zinc-700 hover:border-zinc-500"
+                                           :class="deal.is_best ? 'bg-amber-600/20 border-amber-500/50 hover:bg-amber-600/40 hover:border-amber-400 text-amber-200' : ''"
+                                           x-text="t('acquireBtn')">
+                                            ACQUIRE
+                                        </a>
+                                    </template>
                                 </td>
                             </tr>
                         </template>
-                        <tr x-show="results.length === 0">
-                            <td colspan="5" class="px-6 py-12 text-center text-zinc-500 text-sm">No actionable vectors found for this matrix.</td>
-                        </tr>
                     </tbody>
                 </table>
+            </div>
+
+            <!-- Mobile Ergonomic Card View (Displays on mobile/tablet) -->
+            <div class="block lg:hidden divide-y divide-zinc-800/60 p-3 space-y-3">
+                <template x-for="(deal, index) in filteredResults" :key="(deal.id || '') + '_' + index">
+                    <div class="pt-3 first:pt-0">
+                        <div class="rounded-xl p-3.5 transition-all"
+                             :class="deal.is_best ? 'bg-amber-500/10 border border-amber-500/40 shadow-lg' : (deal.deal_type === 'package' ? 'bg-blue-950/20 border border-blue-800/40' : 'bg-zinc-900/40 border border-zinc-800/40')">
+                            
+                            <!-- Header card: Title & Price -->
+                            <div class="flex justify-between items-start gap-2 mb-2">
+                                <div>
+                                    <div class="flex items-center gap-1.5">
+                                        <h3 class="text-sm font-bold text-white" x-text="deal.sub_provider || deal.provider"></h3>
+                                        <span x-show="deal.is_best" class="text-[9px] font-extrabold uppercase bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded border border-amber-500/30">BEST</span>
+                                    </div>
+                                    <p class="text-xs text-blue-400 font-semibold mt-0.5" x-text="deal.flight_number || deal.accommodation_name"></p>
+                                </div>
+                                <div class="text-right font-mono-num">
+                                    <div class="text-base font-extrabold" :class="deal.is_best ? 'text-amber-400' : 'text-white'" x-text="'€' + deal.price_eur.toFixed(2)"></div>
+                                    <div x-show="deal.package_details" class="text-[10px] text-zinc-400">
+                                        V €<span x-text="deal.package_details ? deal.package_details.flight_price.toFixed(0) : ''"></span> + H €<span x-text="deal.package_details ? deal.package_details.hotel_price.toFixed(0) : ''"></span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Context & Metadati -->
+                            <p class="text-xs text-zinc-400 mb-2.5" x-text="deal.matrix_context"></p>
+
+                            <!-- Actions -->
+                            <div class="pt-2 border-t border-zinc-800/60">
+                                <template x-if="deal.deal_type === 'package' && deal.package_details">
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <a :href="deal.package_details.flight_link" target="_blank"
+                                           class="inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-bold text-blue-200 bg-blue-900/40 hover:bg-blue-800/60 rounded-lg border border-blue-700/50">
+                                            <span x-text="t('voloBtn')">VOLO (0%)</span>
+                                        </a>
+                                        <a :href="deal.package_details.hotel_link" target="_blank"
+                                           class="inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-bold text-emerald-200 bg-emerald-900/40 hover:bg-emerald-800/60 rounded-lg border border-emerald-700/50">
+                                            <span x-text="t('hotelBtn')">HOTEL</span>
+                                        </a>
+                                    </div>
+                                </template>
+                                <template x-if="deal.deal_type !== 'package'">
+                                    <a :href="deal.deep_link" target="_blank"
+                                       class="w-full inline-flex items-center justify-center px-4 py-2 text-xs font-bold text-zinc-200 bg-zinc-800 hover:bg-zinc-700 rounded-lg border border-zinc-700"
+                                       x-text="t('acquireBtn')">
+                                        ACQUIRE
+                                    </a>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+            </div>
+
+            <!-- Empty State -->
+            <div x-show="filteredResults.length === 0" class="px-5 py-12 text-center space-y-3">
+                <div class="w-10 h-10 rounded-xl bg-zinc-800/60 border border-zinc-700/60 text-zinc-400 flex items-center justify-center mx-auto">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                </div>
+                <div class="space-y-1">
+                    <h3 class="text-sm font-bold text-zinc-200" x-text="t('emptyTitle')">Nessun risultato trovato per questi parametri</h3>
+                    <p class="text-xs text-zinc-400 max-w-sm mx-auto" x-text="t('emptyDesc')">
+                        Prova ad allentare i filtri (es. rimuovi vincolo di distanza o colazione) oppure seleziona una data diversa.
+                    </p>
+                </div>
+                <button type="button" @click="resetQuery(); executeSearch()" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold rounded-lg border border-zinc-700 transition-colors" x-text="t('emptyReset')">
+                    Reimposta filtri ed esegui
+                </button>
             </div>
         </div>
     </div>
@@ -216,6 +680,8 @@
     <script>
         function travelApp() {
             return {
+                lang: localStorage.getItem('tf_lang') || 'it',
+                todayDate: new Date().toISOString().split('T')[0],
                 query: {
                     mode: 'COMBINED',
                     origin: '',
@@ -229,37 +695,422 @@
                     direct_flights_only: true,
                     min_stars: '',
                     max_price_eur: '',
+                    max_distance_km: '',
+                    breakfast_included: false,
+                    bed_type: '',
+                    facilities: [],
                     order_by: 'popularity'
                 },
                 loading: false,
+                loadingStepMessage: 'COMPUTING VECTORS...',
+                loadingInterval: null,
                 results: null,
                 cached: false,
+                errorMessage: null,
+                filterCategory: 'ALL',
+                sortBy: 'price_asc',
+
+                // History state
+                showHistory: false,
+                loadingHistory: false,
+                historyList: [],
+
+                initApp() {
+                    this.loadHistory();
+                },
+
+                setLang(l) {
+                    this.lang = l;
+                    localStorage.setItem('tf_lang', l);
+                },
+
+                t(k) {
+                    const dict = {
+                        it: {
+                            subtitle: 'Motore deterministico di comparazione ed arbitraggio viaggi • 0% Commissioni OTA',
+                            systemActive: 'System Active • Redis AOF 24H',
+                            reset: 'Reset',
+                            history: 'Cronologia',
+                            recentSearches: 'Ricerche Precedenti nel Database',
+                            clearHistory: 'Svuota cronologia',
+                            loadingHistory: 'Caricamento cronologia da Redis...',
+                            noHistory: 'Nessuna ricerca precedente salvata nel database.',
+                            searchMode: 'Modalità di Ricerca',
+                            flightOnly: 'Solo Voli',
+                            accommodationOnly: 'Solo Alloggi',
+                            smartPairing: 'Smart Pairing (Volo + Hotel)',
+                            vectorsTitle: 'Vettori & Destinazioni',
+                            originLabel: 'Origine',
+                            originHint: 'IATA o City Hub',
+                            originSub: 'Supporta aeroporti multipli separati da virgola',
+                            flightDest: 'Destinazione Volo (IATA)',
+                            mainDest: 'Destinazione Principale',
+                            metroHint: "I codici metro come MIL o LON interrogano tutti gli scali dell'area",
+                            hotelCity: 'Città Alloggio',
+                            matrixTitle: 'Finestra Matrix',
+                            startDate: 'Data Inizio',
+                            fixedDate: 'o data fissa',
+                            endDate: 'Data Fine (Finestra Flessibile)',
+                            optional: 'Opzionale',
+                            activeWindow: 'Finestra attiva:',
+                            permutedDays: 'giorni permutati',
+                            specsTitle: 'Specifiche',
+                            adults: 'Adulti',
+                            nights: 'Notti',
+                            rooms: 'Camere',
+                            maxPrice: 'Max Prezzo Volo (€)',
+                            directFlights: 'Voli Diretti (Anti-Scali)',
+                            antiTransits: 'Neutralizza transiti assurdi',
+                            breakfastIncluded: 'Colazione Inclusa',
+                            starsLabel: 'Classificazione:',
+                            allStars: 'Tutte le stelle',
+                            stars3: '3+ Stelle ★★★',
+                            stars4: '4+ Stelle ★★★★',
+                            stars5: '5 Stelle Premium ★★★★★',
+                            distanceLabel: 'Distanza Centro:',
+                            anyDistance: 'Qualsiasi distanza',
+                            dist1km: '≤ 1 km (Centro Storico)',
+                            dist3km: '≤ 3 km',
+                            dist5km: '≤ 5 km',
+                            dist10km: '≤ 10 km',
+                            bedLabel: 'Letto:',
+                            anyBed: 'Qualsiasi tipo',
+                            bedDouble: 'Matrimoniale',
+                            bedTwin: 'Due Letti Singoli',
+                            bedSingle: 'Singolo',
+                            services: 'Servizi:',
+                            throttlingActive: 'Throttling attivo: 500ms tra richieste anti-429',
+                            executeMatrix: 'EXECUTE MATRIX',
+                            computing: 'COMPUTING VECTORS...',
+                            commError: 'Errore di Comunicazione',
+                            retry: 'Riprova',
+                            outputTitle: 'Execution Output',
+                            resultsCount: 'risultati',
+                            cachedAof: '100% REDIS AOF CACHE',
+                            liveFetch: 'LIVE RAPIDAPI FETCH',
+                            filterLabel: 'Filtra:',
+                            filterAll: 'Tutti',
+                            filterPackages: 'Pacchetti',
+                            filterFlights: 'Voli',
+                            filterHotels: 'Alloggi',
+                            sortLabel: 'Ordina:',
+                            sortPriceAsc: 'Prezzo (Min → Max)',
+                            sortPriceDesc: 'Prezzo (Max → Min)',
+                            sortScoreDesc: 'Miglior Valutazione',
+                            sortDistAsc: 'Più vicino al centro',
+                            colProvider: 'Asset / Provider',
+                            colDetails: 'Dettagli Tratta / Struttura',
+                            colTiming: 'Timing / Soggiorno',
+                            colPrice: 'Valore (EUR)',
+                            colAction: 'Acquisto (0% Markup)',
+                            bestBadge: 'Absolute Best',
+                            bestPkgBadge: 'Absolute Best Package',
+                            voloBtn: 'VOLO (0% OTA)',
+                            hotelBtn: 'HOTEL (BOOKING)',
+                            acquireBtn: 'ACQUIRE',
+                            emptyTitle: 'Nessun risultato trovato per questi parametri',
+                            emptyDesc: 'Prova ad allentare i filtri (es. rimuovi vincolo di distanza o colazione) oppure seleziona una data diversa.',
+                            emptyReset: 'Reimposta filtri ed esegui'
+                        },
+                        en: {
+                            subtitle: 'Deterministic travel comparison & arbitrage engine • 0% OTA Markups',
+                            systemActive: 'System Active • Redis AOF 24H',
+                            reset: 'Reset',
+                            history: 'History',
+                            recentSearches: 'Previous Database Searches',
+                            clearHistory: 'Clear history',
+                            loadingHistory: 'Loading history from Redis...',
+                            noHistory: 'No previous searches found in database.',
+                            searchMode: 'Search Mode',
+                            flightOnly: 'Flights Only',
+                            accommodationOnly: 'Accommodations Only',
+                            smartPairing: 'Smart Pairing (Flight + Hotel)',
+                            vectorsTitle: 'Vectors & Destinations',
+                            originLabel: 'Origin',
+                            originHint: 'IATA or City Hub',
+                            originSub: 'Supports multiple airports separated by commas',
+                            flightDest: 'Flight Destination (IATA)',
+                            mainDest: 'Main Destination',
+                            metroHint: 'Metro codes like MIL or LON query all area airports',
+                            hotelCity: 'Hotel City',
+                            matrixTitle: 'Matrix Window',
+                            startDate: 'Start Date',
+                            fixedDate: 'or fixed date',
+                            endDate: 'End Date (Flexible Window)',
+                            optional: 'Optional',
+                            activeWindow: 'Active window:',
+                            permutedDays: 'permuted days',
+                            specsTitle: 'Specifications',
+                            adults: 'Adults',
+                            nights: 'Nights',
+                            rooms: 'Rooms',
+                            maxPrice: 'Max Flight Price (€)',
+                            directFlights: 'Direct Flights Only (Anti-Stopover)',
+                            antiTransits: 'Eliminates absurd layovers',
+                            breakfastIncluded: 'Breakfast Included',
+                            starsLabel: 'Classification:',
+                            allStars: 'All stars',
+                            stars3: '3+ Stars ★★★',
+                            stars4: '4+ Stars ★★★★',
+                            stars5: '5 Stars Premium ★★★★★',
+                            distanceLabel: 'Center Distance:',
+                            anyDistance: 'Any distance',
+                            dist1km: '≤ 1 km (City Center)',
+                            dist3km: '≤ 3 km',
+                            dist5km: '≤ 5 km',
+                            dist10km: '≤ 10 km',
+                            bedLabel: 'Bed:',
+                            anyBed: 'Any type',
+                            bedDouble: 'Double',
+                            bedTwin: 'Twin Beds',
+                            bedSingle: 'Single',
+                            services: 'Amenities:',
+                            throttlingActive: 'Active throttling: 500ms anti-429 pacing',
+                            executeMatrix: 'EXECUTE MATRIX',
+                            computing: 'COMPUTING VECTORS...',
+                            commError: 'Communication Error',
+                            retry: 'Retry',
+                            outputTitle: 'Execution Output',
+                            resultsCount: 'results',
+                            cachedAof: '100% REDIS AOF CACHE',
+                            liveFetch: 'LIVE RAPIDAPI FETCH',
+                            filterLabel: 'Filter:',
+                            filterAll: 'All',
+                            filterPackages: 'Packages',
+                            filterFlights: 'Flights',
+                            filterHotels: 'Accommodations',
+                            sortLabel: 'Sort:',
+                            sortPriceAsc: 'Price (Low → High)',
+                            sortPriceDesc: 'Price (High → Low)',
+                            sortScoreDesc: 'Highest Rating',
+                            sortDistAsc: 'Closest to Center',
+                            colProvider: 'Asset / Provider',
+                            colDetails: 'Route / Property Details',
+                            colTiming: 'Timing / Stay',
+                            colPrice: 'Price (EUR)',
+                            colAction: 'Purchase (0% Markup)',
+                            bestBadge: 'Absolute Best',
+                            bestPkgBadge: 'Absolute Best Package',
+                            voloBtn: 'FLIGHT (0% OTA)',
+                            hotelBtn: 'HOTEL (BOOKING)',
+                            acquireBtn: 'ACQUIRE',
+                            emptyTitle: 'No results found for these criteria',
+                            emptyDesc: 'Try relaxing filters (e.g. remove distance or breakfast requirement) or select different dates.',
+                            emptyReset: 'Reset filters & search'
+                        }
+                    };
+                    const langDict = dict[this.lang] || dict['it'];
+                    return langDict[k] || dict['it'][k] || k;
+                },
+
+                get matrixDaysCount() {
+                    if (!this.query.date_from || !this.query.date_to) return 1;
+                    const d1 = new Date(this.query.date_from + 'T00:00:00');
+                    const d2 = new Date(this.query.date_to + 'T00:00:00');
+                    if (isNaN(d1.getTime()) || isNaN(d2.getTime())) return 1;
+                    const diff = Math.round((d2 - d1) / (1000 * 60 * 60 * 24)) + 1;
+                    return diff > 0 ? Math.min(diff, 30) : 1;
+                },
+
+                get hasPackages() {
+                    return (this.results || []).some(d => d.deal_type === 'package');
+                },
+
+                get packageCount() {
+                    return (this.results || []).filter(d => d.deal_type === 'package').length;
+                },
+
+                get flightCount() {
+                    return (this.results || []).filter(d => d.deal_type === 'flight' || (d.flight_number && d.deal_type !== 'package')).length;
+                },
+
+                get hotelCount() {
+                    return (this.results || []).filter(d => d.deal_type === 'accommodation' || (d.accommodation_name && d.deal_type !== 'package')).length;
+                },
+
+                get filteredResults() {
+                    if (!this.results) return [];
+                    let list = [...this.results];
+
+                    // Filter by category
+                    if (this.filterCategory === 'PACKAGE') {
+                        list = list.filter(d => d.deal_type === 'package');
+                    } else if (this.filterCategory === 'FLIGHT') {
+                        list = list.filter(d => d.deal_type === 'flight' || (d.flight_number && d.deal_type !== 'package'));
+                    } else if (this.filterCategory === 'ACCOMMODATION') {
+                        list = list.filter(d => d.deal_type === 'accommodation' || (d.accommodation_name && d.deal_type !== 'package'));
+                    }
+
+                    // Sort
+                    if (this.sortBy === 'price_asc') {
+                        list.sort((a, b) => a.price_eur - b.price_eur);
+                    } else if (this.sortBy === 'price_desc') {
+                        list.sort((a, b) => b.price_eur - a.price_eur);
+                    } else if (this.sortBy === 'score_desc') {
+                        list.sort((a, b) => (b.review_score || 0) - (a.review_score || 0));
+                    } else if (this.sortBy === 'dist_asc') {
+                        list.sort((a, b) => (a.distance_to_center_km || 999) - (b.distance_to_center_km || 999));
+                    }
+
+                    return list;
+                },
+
+                toggleFacility(fid) {
+                    if (!Array.isArray(this.query.facilities)) {
+                        this.query.facilities = [];
+                    }
+                    const idx = this.query.facilities.indexOf(fid);
+                    if (idx > -1) {
+                        this.query.facilities.splice(idx, 1);
+                    } else {
+                        this.query.facilities.push(fid);
+                    }
+                },
+
+                toggleHistory() {
+                    this.showHistory = !this.showHistory;
+                    if (this.showHistory) {
+                        this.loadHistory();
+                    }
+                },
+
+                async loadHistory() {
+                    this.loadingHistory = true;
+                    try {
+                        const res = await fetch('/api/v1/history/');
+                        if (res.ok) {
+                            const data = await res.json();
+                            this.historyList = data.history || [];
+                        }
+                    } catch (e) {
+                        console.error('Failed to load history:', e);
+                    } finally {
+                        this.loadingHistory = false;
+                    }
+                },
+
+                async clearHistory() {
+                    try {
+                        const res = await fetch('/api/v1/history/', { method: 'DELETE' });
+                        if (res.ok) {
+                            this.historyList = [];
+                        }
+                    } catch (e) {
+                        console.error('Failed to clear history:', e);
+                    }
+                },
+
+                applyHistoryItem(item) {
+                    if (!item || !item.query) return;
+                    this.query = { ...this.query, ...item.query };
+                    this.query.facilities = Array.isArray(this.query.facilities) ? this.query.facilities : [];
+                    this.showHistory = false;
+                    this.executeSearch();
+                },
+
+                formatTimestamp(ts) {
+                    if (!ts) return '';
+                    try {
+                        const d = new Date(ts);
+                        return d.toLocaleDateString(this.lang === 'it' ? 'it-IT' : 'en-US', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+                    } catch(e) {
+                        return ts;
+                    }
+                },
+
+                resetQuery() {
+                    this.query = {
+                        mode: 'COMBINED',
+                        origin: '',
+                        destination: '',
+                        hotel_city: '',
+                        date_from: this.todayDate,
+                        date_to: '',
+                        nights: 1,
+                        adults: 1,
+                        rooms: 1,
+                        direct_flights_only: true,
+                        min_stars: '',
+                        max_price_eur: '',
+                        max_distance_km: '',
+                        breakfast_included: false,
+                        bed_type: '',
+                        facilities: [],
+                        order_by: 'popularity'
+                    };
+                    this.errorMessage = null;
+                },
+
+                startLoadingSteps() {
+                    const steps = this.lang === 'en' ? [
+                        'ANALYZING ROUTE MATRIX...',
+                        'FETCHING CARRIER VECTORS...',
+                        'FILTERING BOOKING HOTELS...',
+                        'CALCULATING COMBINED PAIRINGS...',
+                        'OPTIMIZING LOWEST NET COST...'
+                    ] : [
+                        'ANALISI MATRICE ROTTE...',
+                        'FETCH VETTORI UFFICIALI...',
+                        'FILTRAGGIO HOTEL RAPIDAPI...',
+                        'CALCOLO PAIRING COMBINATO...',
+                        'VALIDAZIONE COSTO MINIMO...'
+                    ];
+                    let stepIdx = 0;
+                    this.loadingStepMessage = steps[0];
+                    this.loadingInterval = setInterval(() => {
+                        stepIdx = (stepIdx + 1) % steps.length;
+                        this.loadingStepMessage = steps[stepIdx];
+                    }, 1200);
+                },
+
+                stopLoadingSteps() {
+                    if (this.loadingInterval) {
+                        clearInterval(this.loadingInterval);
+                        this.loadingInterval = null;
+                    }
+                    this.loadingStepMessage = 'COMPUTING VECTORS...';
+                },
+
                 async executeSearch() {
                     this.loading = true;
-                    this.results = null;
+                    this.errorMessage = null;
+                    this.startLoadingSteps();
+                    
                     try {
                         const payload = {...this.query};
                         if (!payload.date_to) delete payload.date_to;
                         if (!payload.hotel_city) delete payload.hotel_city;
                         if (!payload.min_stars) delete payload.min_stars;
                         if (!payload.max_price_eur) delete payload.max_price_eur;
+                        if (!payload.max_distance_km) delete payload.max_distance_km;
+                        else payload.max_distance_km = parseFloat(payload.max_distance_km);
+                        if (!payload.bed_type) delete payload.bed_type;
+                        if (!payload.facilities || payload.facilities.length === 0) delete payload.facilities;
                         
                         const res = await fetch('/api/v1/search/', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify(payload)
                         });
+                        
                         if(res.ok) {
                             const data = await res.json();
                             
-                            // Logica dinamica di calcolo Absolute Best
+                            // Absolute Best identification
+                            let minPackagePrice = Infinity;
                             let minFlightPrice = Infinity;
                             let minHotelPrice = Infinity;
+                            let bestPackageId = null;
                             let bestFlightId = null;
                             let bestHotelId = null;
                             
                             (data.deals || []).forEach(d => {
-                                if (d.provider.includes('Flight')) {
+                                if (d.deal_type === 'package') {
+                                    if (d.price_eur < minPackagePrice) {
+                                        minPackagePrice = d.price_eur;
+                                        bestPackageId = d.id;
+                                    }
+                                } else if (d.deal_type === 'flight' || (d.provider && d.provider.includes('Flight'))) {
                                     if (d.price_eur < minFlightPrice) {
                                         minFlightPrice = d.price_eur;
                                         bestFlightId = d.id;
@@ -274,19 +1125,27 @@
                             
                             this.results = (data.deals || []).map(d => ({
                                 ...d,
-                                is_best: d.id === bestFlightId || d.id === bestHotelId
+                                is_best: d.id === bestPackageId || d.id === bestFlightId || d.id === bestHotelId
                             }));
                             
                             this.cached = data.cached;
+                            
+                            // Refresh history silently in background
+                            this.loadHistory();
                         } else {
-                            console.error(await res.text());
+                            const errText = await res.text();
+                            this.errorMessage = `Server error (${res.status}): ${errText.slice(0, 120)}`;
                             this.results = [];
                         }
                     } catch (e) {
-                        console.error(e);
+                        this.errorMessage = this.lang === 'en' ? 
+                            'Connection error with search engine. Please verify server status.' : 
+                            'Errore di connessione al motore di ricerca. Verifica lo stato del server.';
                         this.results = [];
+                    } finally {
+                        this.stopLoadingSteps();
+                        this.loading = false;
                     }
-                    this.loading = false;
                 }
             }
         }
