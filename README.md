@@ -5,7 +5,7 @@
 [![Cache](https://img.shields.io/badge/Cache-Redis%20AOF-DC382D?logo=redis)](https://redis.io/)
 [![Container](https://img.shields.io/badge/Container-Docker%20Compose-2496ED?logo=docker)](https://www.docker.com/)
 [![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=github-actions)](https://github.com/FRA-0023/Travel_Finder/actions)
-[![License](https://img.shields.io/badge/License-MIT-blue.svg)](#)
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 > Deterministic multi-date travel comparison, combinatorial arbitrage, and direct carrier checkout engine bypassing OTA markups with zero commission leakage.
 
