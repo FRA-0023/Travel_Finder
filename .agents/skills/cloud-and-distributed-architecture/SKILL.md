@@ -17,6 +17,16 @@ tags: [dev-backend]
 ## Il problema che questa skill risolve
 I sistemi distribuiti falliscono silenziosamente quando si tenta di trattarli come monoliti locali: problemi di doppia scrittura (dual-write problem), perdita di messaggi durante disconnessioni di rete, transazioni distribuite bloccanti, disallineamento dello stato e corruzione dei dati su object storage non transazionali. Questa skill fornisce i pattern di resilienza, coerenza eventuale e storage distribuito necessari per costruire architetture cloud robuste.
 
+## 0. Step 0: Grounding Architetturale via ATENA (Decision Ledger & Progetti)
+
+Prima di progettare o imporre una complessa infrastruttura distribuita (Kafka, Redis, Debezium, S3, Lakehouse):
+1. **Verifica Precedenti & Pattern Consolidati (Dual-Track Search):**
+   ```powershell
+   python C:\Documenti\Bots\ATENA\atena_cli.py search "<pattern o tecnologia distribuita>" --top-k 3 --json
+   ```
+2. **Verifica Decision Ledger:** Controlla se nei progetti passati (es. `Travel Finder`, `Newsletter Reader`, `ATENA`, `Data Factory`) esistono già implementazioni di riferimento, decisioni di compromesso o post-mortem archiviati nel Vault.
+3. **Anti-Premature Distributed Complexity:** Rispetta la regola dell'utente: non introdurre Kafka o microservizi distribuiti se il carico del sistema è gestibile con una coda locale o una transazione singola in SQLite/Postgres.
+
 ---
 
 ## 1. Transazioni Distribuite e Coerenza Eventuale

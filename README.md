@@ -68,8 +68,9 @@ All search states and multi-date matrices are persisted in an append-only Redis 
 - **Accommodation Adapter ([app/adapters/accommodations.py](app/adapters/accommodations.py)):** Resolves destination IDs, queries live availability across dynamically generated check-in/check-out dates, handles rich hotel facets (stars, breakfast, distance to center, bed types), and generates direct Booking.com checkout links.
 - **Pydantic Validation Contracts ([app/models.py](app/models.py)):** Strongly-typed request/response models (`SearchQuery`, `TravelDeal`) enforcing schema hygiene, date range validation, and independent flight/hotel budget capping (`max_price_eur`, `max_price_hotel_eur`).
 - **Settings & Environment Isolation ([app/config.py](app/config.py)):** Centralized environment configuration loader with Zero-Trust secrets hygiene.
-- **Responsive Web Dashboard ([app/static/index.html](app/static/index.html)):** Ultra-dense, 90% scaled UI built with Alpine.js and Tailwind CSS featuring dark mode, dual-language internationalization (IT/EN), interactive search history drawer, date-of-week badges, segmented time slot filters, and balanced specs/budget layout.
-- **Integration Test Suite ([app/tests/test_integration.py](app/tests/test_integration.py)):** End-to-end test coverage for API routing, search execution, history deduplication, quota monitoring, Pydantic validation, and mode-segmented query retrieval.
+- **Responsive Web Dashboard ([app/static/index.html](app/static/index.html)):** Ultra-dense, 90% scaled UI built with Alpine.js and Tailwind CSS featuring dark mode with 3D gradient depth, dual-language internationalization (IT/EN), interactive search history drawer, date-of-week badges, segmented time slot filters, zero-wrap precision timing and airport route alignment (`BGY ➔ CRL`), and balanced specs/budget layout.
+- **Headless Desktop Automation ([avvia_Travel_Finder.vbs](avvia_Travel_Finder.vbs), [start_travel_finder.bat](start_travel_finder.bat)):** Zero-console Windows automation script featuring non-blocking launch, auto-closing feedback notification, Docker daemon readiness polling, and immediate browser opening on `http://localhost:8000/ui/`.
+- **Integration Test Suite ([app/tests/test_integration.py](app/tests/test_integration.py)):** End-to-end test coverage for API routing, search execution, history deduplication, quota monitoring, Pydantic validation, mode-segmented query retrieval, and route sanitization.
 
 ---
 
@@ -87,27 +88,39 @@ All search states and multi-date matrices are persisted in an append-only Redis 
 | **Strict Direct Flight Filter** | Eliminates layovers and indirect stopover noise | ✅ Verified |
 | **Geo-Arbitrage & Point of Sale** | VPN simulation across US, GB, PL, ES, DE, TR & auto-detect destination to bypass price discrimination | ✅ Verified (Tailored Deep Links) |
 | **Airbnb Benchmark Comparator** | Zero-quota parameterized deep link to Airbnb apartments for identical dates & guest count | ✅ Verified (0 API Quota Cost) |
+| **Precision Timing & Route Grid** | Centered 5-tier vertical stack (`AND [time]`, `[ORIGIN] ➔ [DEST]`, `RIT [time]`, `[DEST] ➔ [ORIGIN]`, `🏨 N Notti`) with zero line-wrapping | ✅ Verified |
 | **Redis History & Deduplication** | Canonical semantic signature prevents redundant storage on navigation | ✅ Verified |
-| **Automated CI Pipeline** | GitHub Actions workflow executing full integration test suite on Python 3.11/3.12 | ✅ 17/17 Tests Passing (100%) |
+| **Dual Runtime & Desktop Automation** | Headless VBS launcher + Docker health-check polling + standalone Python support | ✅ Verified |
+| **Automated CI Pipeline** | GitHub Actions workflow executing full integration test suite on Python 3.11/3.12 | ✅ 19/19 Tests Passing (100%) |
 
 ---
 
 ## 🚀 Production Quickstart
 
-### 1. Environment Setup
+### 1. Environment Setup & RapidAPI Configuration
 Clone the repository and prepare the configuration template:
-`powershell
+```powershell
 git clone https://github.com/FRA-0023/Travel_Finder.git
 cd Travel_Finder
 cp .env.example .env
-`
-Configure your RapidAPI key (RAPIDAPI_KEY) inside .env.
+```
+
+#### Obtaining the RapidAPI Key
+Travel Finder utilizes the Booking.com API through the RapidAPI marketplace:
+1. **Register / Sign In:** Create an account on [RapidAPI](https://rapidapi.com/signup).
+2. **Access the API:** Navigate directly to the [Booking.com API on RapidAPI](https://rapidapi.com/tipsters/api/booking-com).
+3. **Subscribe to a Plan:** Go to the **Pricing** tab and subscribe to the Free/Basic plan (or higher based on volume).
+4. **Retrieve Credentials:** Under the **Endpoints** tab or inside your [RapidAPI Developer Dashboard](https://rapidapi.com/developer/dashboard), locate your application and copy the `X-RapidAPI-Key`.
+5. **Configure `.env`:** Open your `.env` file and set the key:
+   ```bash
+   RAPIDAPI_KEY="your_actual_rapidapi_key_here"
+   ```
 
 ### 2. Launch with Docker Compose (Recommended)
 Launch the FastAPI application and the Redis AOF cache container:
-`powershell
+```powershell
 docker-compose up -d --build
-`
+```
 Access the interactive web dashboard at http://localhost:8000/ui/.
 
 ### 3. Local Standalone Execution

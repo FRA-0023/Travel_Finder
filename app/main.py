@@ -27,11 +27,25 @@ app.mount("/ui", StaticFiles(directory="app/static", html=True), name="static")
 def root_redirect():
     return RedirectResponse(url="/ui/")
 
-# Redis Initialization & Fallback
-redis_client = redis.Redis(host=os.getenv('REDIS_HOST', 'localhost'), port=6379, db=0)
-try:
-    redis_client.ping()
-except redis.ConnectionError:
+# ARCHITETTURA: Connessione Redis resiliente con retry loop progressivo e fallback in-memory (DummyRedis).
+# Risolve la race condition al boot di Docker in cui Redis impiega ~300-500ms a caricare AOF.
+# TRADE-OFF: Attendere fino a 3 secondi all'avvio garantisce la persistenza reale dei dati su disco senza bloccare l'esecuzione locale.
+import time
+
+redis_host = os.getenv('REDIS_HOST', 'localhost')
+redis_port = int(os.getenv('REDIS_PORT', 6379))
+redis_client = None
+
+for attempt in range(1, 6):
+    try:
+        candidate = redis.Redis(host=redis_host, port=redis_port, db=0, socket_timeout=2)
+        candidate.ping()
+        redis_client = candidate
+        break
+    except (redis.ConnectionError, redis.TimeoutError):
+        time.sleep(0.5)
+
+if redis_client is None:
     class DummyRedis:
         def __init__(self): self.store = {}
         def get(self, k): return self.store.get(k)
@@ -134,10 +148,24 @@ async def search(query: SearchQuery, save_history: bool = True, force_live: bool
                 f_deals = await flight_adapter.fetch_skyscanner(atomic_q, redis_client=redis_client)
                 fresh_deals.extend(f_deals)
             if atomic_q.mode in ["ACCOMMODATION_ONLY", "COMBINED"]:
-                h_deals = await accommodation_adapter.fetch_booking(atomic_q, redis_client=redis_client)
-                fresh_deals.extend(h_deals)
+                # ARCHITETTURA: Ricerca concorrente Booking + Airbnb per minimizzare la latenza.
+                # Airbnb estrae appartamenti reali con scraper headless, Booking via RapidAPI.
+                booking_task = accommodation_adapter.fetch_booking(atomic_q, redis_client=redis_client)
+                airbnb_task = accommodation_adapter.fetch_airbnb(atomic_q, redis_client=redis_client)
+                bkg_res, abnb_res = await asyncio.gather(booking_task, airbnb_task, return_exceptions=True)
+                
+                if isinstance(bkg_res, list):
+                    fresh_deals.extend(bkg_res)
+                elif isinstance(bkg_res, Exception):
+                    print(f"Booking fetch error: {bkg_res}")
+
+                if isinstance(abnb_res, list):
+                    fresh_deals.extend(abnb_res)
+                elif isinstance(abnb_res, Exception):
+                    print(f"Airbnb fetch error: {abnb_res}")
         except Exception as e:
             print(f"Error fetching atomic query {atomic_q.origin}->{atomic_q.destination} on {atomic_q.date_from}: {e}")
+
 
         if fresh_deals:
             try:

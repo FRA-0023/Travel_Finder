@@ -13,12 +13,21 @@ Engine deterministico e modulare per la ricerca, comparazione e aggregazione di 
 7. **Filtro Anti-Scali (Direct Flights Only):** Scarta istantaneamente voli con transiti o scali assurdi (es. voli da Bruxelles all'Italia via Dubai operati da Emirates a 1.800€).
 8. **UI Executive Dark Mode:** Dashboard reattiva in Tailwind CSS e Alpine.js con evidenziazione algoritmica dell'Absolute Best (prezzo minimo assoluto) e micro-metriche.
 
-## Stato Attuale (2026-09-14)
-- **Situazione Presente:** Architettura consolidata e testata con 17/17 test passati. Implementato arbitraggio durata flessibile soggiorno (min-max notti), benchmark e layout pulito Booking/Airbnb, deduplicazione orari di ritorno multi-slot, filtri orari indipendenti Andata/Ritorno, badge reattivi del giorno della settimana sui selettori data, filtro indipendente Max Prezzo Hotel (€) e script di avvio autonomo Docker/Webapp.
-- **Prossimo Passo:** Monitoraggio asincrono dei ribassi tariffari e integrazione alert webhook.
-- **Blocchi Aperti:** Nessuno. 100% test superati e CI GitHub Actions allineata.
+## Stato Attuale (2026-10-15)
+- **Situazione Presente:** Architettura consolidata e validata al 100% con 19/19 test superati. Formattazione di precisione colonna Timing/Soggiorno su 5 righe centrate (AND [time], [ORIGIN] ➔ [DEST], RIT [time], [DEST] ➔ [ORIGIN], 🏨 N Notti) senza wrap (min-w-[140px] whitespace-nowrap). Integrazione visiva suggerimenti VPN / Point-of-Sale (geo-arbitraggio) per alloggi e voli. Headless VBScript launcher (avvia_Travel_Finder.vbs + start_travel_finder.bat) con polling di salute container Docker e apertura automatica del browser a container pronto. Dashboard UI con gradienti tridimensionali e densità ottimizzata.
+- **Prossimo Passo:** Espansione opzionale scraper Airbnb headless o integrazione alert webhook ribassi.
+- **Blocchi Aperti:** Nessuno. Tutti i 19 test di integrazione sono verdi.
 
 ## Log delle Sessioni
+
+### 2026-10-15 (Timing Matrix Formatting, VPN Geo-Arbitrage, Headless Launcher & 3D UI Depth)
+- **Formattazione Centrata & Zero-Wrap Colonna Timing/Soggiorno:** Riorganizzata la colonna temporale della matrice risultati in un layout verticale a 5 righe (AND [time], rotta esatta sotto in piccolo, RIT [time], rotta esatta ritorno sotto in piccolo, e per i pacchetti 🏨 N Notti). Applicate classi whitespace-nowrap min-w-[140px] text-center per azzerare troncamenti o wrapping sfasati.
+- **Sanitizzazione Rotta IATA Singola (cleanIata):** Introdotta estrazione deterministica del codice aeroportuale esatto di partenza e arrivo (es. BGY ➔ CRL), purgando stringhe composte derivanti da query multi-città (es. eliminata la visualizzazione di stringhe come CRL, BRU).
+- **Pillole VPN Geo-Arbitrage (Point of Sale):** Ripristinati e verificati i suggerimenti VPN (VPN BE, VPN US, ecc.) per alloggi e voli, con deep-link parametrizzati per eludere la discriminazione geografica di prezzo.
+- **Headless Windows Desktop Launcher (avvia_Travel_Finder.vbs & start_travel_finder.bat):** Launcher invisibile (VBScript asincrono) dotato di popup nativo di feedback (3s auto-closing), ciclo di polling sullo stato healthy di Redis e dell'API FastAPI, e apertura automatica immediata di Google Chrome su http://localhost:8000/ui/.
+- **UI Styling 3D & Depth Gradients:** Sostituito lo sfondo nero piatto con gradienti radiali scuri, bordi satinati glassmorphism e ombreggiature tridimensionali per valorizzare la gerarchia visiva della dashboard executive.
+- **Espansione Suite di Test (19/19 Passed):** Aggiornati i test di integrazione in app/tests/test_integration.py a 19 test, coprendo la sanitizzazione delle rotte, i filtri combinati e l'integrità del payload.
+
 
 ### 2026-09-14 (Sessione Serale: Arbitraggio Durata Soggiorno, Filtro Budget Hotel, UX Day-of-Week & Fix Ritorno)
 - **Arbitraggio Durata Soggiorno Flessibile (Min-Max Notti):** Introdotto `max_nights` in `SearchQuery` e nel generatore di combinazioni `services/matrix.py`. L'engine permuta sia le date di partenza che i range di durata soggiorno (es. da 1 a 3 notti), identificando anomalie di prezzo dove una notte extra riduce il costo complessivo del viaggio (Stay Length Arbitrage).

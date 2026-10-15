@@ -3,8 +3,13 @@ from app.config import settings
 from app.services.quota import increment_quota
 from app.services.locations import resolve_booking_location
 import asyncio
+import json
+import re
+import base64
+from urllib.parse import quote
 from datetime import datetime, timedelta
 from curl_cffi.requests import AsyncSession
+
 
 def build_booking_hotel_link(base_url: str | None, dest_id: str | None, dest_type: str | None, checkin: str, checkout: str, adults: int = 1, rooms: int = 1) -> str:
     params = f"checkin={checkin}&checkout={checkout}&group_adults={adults}&no_rooms={rooms or 1}&group_children=0&selected_currency=EUR"
@@ -39,6 +44,46 @@ IATA_TO_CITY = {
     # Europa Est / Turchia / UAE
     "WAW": "Warsaw", "KRK": "Krakow", "PRG": "Prague", "BUD": "Budapest", "ATH": "Athens", "IST": "Istanbul", "SAW": "Istanbul", "DXB": "Dubai"
 }
+
+CITY_TO_COUNTRY = {
+    # Belgio / Benelux
+    "ghent": "BE", "gent": "BE", "brussels": "BE", "bruxelles": "BE", "antwerp": "BE", "anversa": "BE", "bruges": "BE", "liege": "BE",
+    "amsterdam": "NL", "rotterdam": "NL", "eindhoven": "NL", "utrecht": "NL", "luxembourg": "LU",
+    # Francia
+    "paris": "FR", "nice": "FR", "lyon": "FR", "marseille": "FR", "bordeaux": "FR", "toulouse": "FR",
+    # UK / Irlanda
+    "london": "GB", "manchester": "GB", "edinburgh": "GB", "birmingham": "GB", "dublin": "IE",
+    # Spagna / Portogallo
+    "barcelona": "ES", "madrid": "ES", "valencia": "ES", "sevilla": "ES", "malaga": "ES", "ibiza": "ES", "palma": "ES",
+    "lisbon": "PT", "porto": "PT", "faro": "PT",
+    # Germania / Austria / Svizzera
+    "berlin": "DE", "munich": "DE", "frankfurt": "DE", "hamburg": "DE", "vienna": "AT", "zurich": "CH", "geneva": "CH",
+    # Italia
+    "rome": "IT", "roma": "IT", "milan": "IT", "milano": "IT", "bergamo": "IT", "naples": "IT", "napoli": "IT",
+    "venice": "IT", "venezia": "IT", "florence": "IT", "firenze": "IT", "bologna": "IT", "catania": "IT", "palermo": "IT", "turin": "IT", "torino": "IT",
+    # Europa Est / Turchia
+    "warsaw": "PL", "krakow": "PL", "prague": "CZ", "budapest": "HU", "athens": "GR", "istanbul": "TR",
+    # USA / Altro
+    "new york": "US", "miami": "US", "los angeles": "US", "san francisco": "US", "chicago": "US", "boston": "US", "dubai": "AE"
+}
+
+def resolve_accommodation_vpn(target: str, raw_vpn: str = "AUTO") -> str:
+    user_vpn = (raw_vpn or "AUTO").strip().upper()
+    if user_vpn not in ("AUTO", "DEST") and user_vpn != "IT":
+        return user_vpn
+    clean = (target or "").strip().lower()
+    c = CITY_TO_COUNTRY.get(clean)
+    if not c:
+        for k, v in CITY_TO_COUNTRY.items():
+            if k in clean:
+                c = v
+                break
+    if c and c != "IT":
+        return c
+    elif c == "IT":
+        # Soggiorno in Italia: consiglia US per sbloccare promozioni internazionali o sconti booking esteri
+        return "US"
+    return "US"
 
 class AccommodationAdapter:
     async def fetch_booking(self, query: SearchQuery, redis_client=None) -> list[TravelDeal]:
@@ -198,8 +243,7 @@ class AccommodationAdapter:
                     if has_bf:
                         ctx_meta.append("Breakfast")
 
-                    ctx = f"{ctx_base} • {' • '.join(ctx_meta)}" if ctx_meta else ctx_base
-                    
+                    hotel_vpn = resolve_accommodation_vpn(search_target, getattr(query, 'vpn_country', 'AUTO'))
                     deals.append(TravelDeal(
                         id=f"BKG_{hotel.get('hotel_id')}_{checkin}_{query.nights}N",
                         provider="Booking.com Hotels",
@@ -207,6 +251,7 @@ class AccommodationAdapter:
                         trip_type="single",
                         matrix_context=ctx,
                         price_eur=price,
+                        required_vpn_country=hotel_vpn,
                         accommodation_name=name,
                         deep_link=url,
                         airbnb_deep_link=build_airbnb_benchmark_link(search_target, checkin, checkout, query.adults),
@@ -223,3 +268,232 @@ class AccommodationAdapter:
         except Exception as e:
             print(f"Booking API Error: {e}")
             return []
+
+    async def fetch_airbnb(self, query: SearchQuery, redis_client=None) -> list[TravelDeal]:
+        """
+        # ARCHITETTURA: Estrazione deterministica e diretta degli alloggi Airbnb reali tramite scraping
+        # HTTP client-side con impersonazione TLS Chrome (curl_cffi AsyncSession).
+        # Bypassa le barriere anti-bot estraendo l'albero di stato SSR hydration
+        # (<script id="data-deferred-state-0">) garantendo parità semantica completa verso Booking.
+        #
+        # PERFORMANCE: Cache Redis persistente (TTL 24h = 86400s) a livello di chiave di ricerca:
+        # airbnb:cache:v2:{città}:{checkin}:{checkout}:{adulti}:{camere}.
+        #
+        # TRADE-OFF: L'inferenza delle coordinate geografiche da SSR Airbnb può essere approssimata,
+        # ma i dati critici di acquisto (prezzo totale in EUR, titolo alloggio, rating normalizzato /10,
+        # e deep link diretto alla room) sono garantiti al 100%.
+        #
+        # STATISTICA: Normalizzazione del punteggio recensioni Airbnb da scala 5.0 a scala decimale 10.0
+        # (r * 2.0) per permettere l'arbitraggio di valore e ranking comparabile cross-provider contro Booking.
+        """
+        clean_dest = (query.destination or "").strip().upper()
+        search_target = query.hotel_city if query.hotel_city else IATA_TO_CITY.get(clean_dest, query.destination)
+        if not search_target:
+            return []
+
+        # ARCHITETTURA: Rispetto deterministico dei vincoli alberghieri restrittivi.
+        # Se l'utente richiede esplicitamente la colazione inclusa o stelle alberghiere minime,
+        # gli appartamenti Airbnb vengono esclusi per garantire aderenza rigorosa ai filtri.
+        if query.breakfast_included:
+            return []
+
+        if query.min_stars and query.min_stars > 0:
+            return []
+
+
+        checkin = query.date_from
+        try:
+            checkin_dt = datetime.strptime(checkin, "%Y-%m-%d")
+            checkout = (checkin_dt + timedelta(days=query.nights)).strftime("%Y-%m-%d")
+        except Exception:
+            return []
+
+        adults = max(1, query.adults or 1)
+        rooms = max(1, query.rooms or 1)
+        cache_key = f"airbnb:cache:v2:{search_target.lower().strip()}:{checkin}:{checkout}:{adults}:{rooms}"
+
+        # 1. Verifica Cache Redis
+        if redis_client:
+            try:
+                cached_data = redis_client.get(cache_key)
+                if cached_data:
+                    cached_list = json.loads(cached_data)
+                    deals = [TravelDeal(**d) for d in cached_list]
+                    hotel_budget = query.max_price_hotel_eur if query.max_price_hotel_eur is not None else (query.max_price_eur if query.mode == "ACCOMMODATION_ONLY" else None)
+                    if hotel_budget:
+                        deals = [d for d in deals if d.price_eur <= hotel_budget]
+                    return deals
+            except Exception as e:
+                print(f"Redis Airbnb cache read error: {e}")
+
+        # 2. Scrape live con curl_cffi AsyncSession
+        deals = []
+        try:
+            clean_city = quote(search_target.strip())
+            url = f"https://www.airbnb.it/s/{clean_city}/homes?checkin={checkin}&checkout={checkout}&adults={adults}&currency=EUR"
+            if rooms > 1:
+                url += f"&min_bedrooms={rooms}"
+
+            headers = {
+                "Accept-Language": "it-IT,it;q=0.9,en-US;q=0.8,en;q=0.7",
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+            }
+
+            async with AsyncSession(impersonate="chrome110") as session:
+                resp = await session.get(url, headers=headers, timeout=15)
+                if resp.status_code != 200:
+                    print(f"Airbnb scraper returned HTTP {resp.status_code}")
+                    return []
+
+                # Parsing SSR Hydration Script
+                match = re.search(r'<script\b[^>]*id=["\']data-deferred-state-0["\'][^>]*>(.*?)</script>', resp.text, re.DOTALL)
+                if not match:
+                    match = re.search(r'<script\b[^>]*>(.*?niobeClientData.*?)</script>', resp.text, re.DOTALL)
+                if not match:
+                    return []
+
+                raw_json = json.loads(match.group(1))
+                client_data = raw_json.get("niobeClientData", [])
+
+                # Navigazione deterministica dell'albero SSR
+                search_results = []
+                for entry in client_data:
+                    if isinstance(entry, list) and len(entry) > 1 and isinstance(entry[1], dict):
+                        payload = entry[1]
+                        pres = payload.get("data", {}).get("presentation", {})
+                        if isinstance(pres, dict) and "staysSearch" in pres:
+                            results = pres["staysSearch"].get("results", {})
+                            if isinstance(results, dict) and "searchResults" in results:
+                                search_results = results.get("searchResults", [])
+                                if search_results:
+                                    break
+
+                # Fallback ricorsivo se Airbnb muta i livelli intermedi
+                if not search_results:
+                    def find_results_recursive(obj):
+                        if isinstance(obj, dict):
+                            if "searchResults" in obj and isinstance(obj["searchResults"], list) and obj["searchResults"]:
+                                return obj["searchResults"]
+                            for v in obj.values():
+                                res = find_results_recursive(v)
+                                if res:
+                                    return res
+                        elif isinstance(obj, list):
+                            for item in obj:
+                                res = find_results_recursive(item)
+                                if res:
+                                    return res
+                        return []
+                    search_results = find_results_recursive(client_data)
+
+                for item in search_results:
+                    dsl = item.get("demandStayListing") or {}
+                    raw_id = dsl.get("id") or ""
+                    disp_price = item.get("structuredDisplayPrice") or {}
+                    primary = disp_price.get("primaryLine") or {}
+                    p_str = primary.get("price") or ""
+
+                    # Se il prezzo non è in primaryLine, cerca in explanationData
+                    if not p_str and "explanationData" in disp_price:
+                        exp = disp_price.get("explanationData") or {}
+                        for group in exp.get("priceDetails", []):
+                            for g_item in group.get("items", []):
+                                if g_item.get("description") == "Totale" or "Totale" in str(g_item.get("description")):
+                                    p_str = g_item.get("priceString") or ""
+                                    break
+
+                    if not raw_id or not p_str:
+                        continue
+
+                    # Decodifica ID stanza da Base64 (DemandStayListing:123456)
+                    try:
+                        decoded = base64.b64decode(raw_id).decode("utf-8", errors="ignore")
+                        room_id = decoded.split(":")[-1]
+                    except Exception:
+                        room_id = raw_id
+
+                    # Estrazione e pulizia del prezzo numerico
+                    p_digits = re.sub(r"[^\d,\.]", "", p_str).replace(".", "").replace(",", ".")
+                    try:
+                        price = float(p_digits)
+                    except Exception:
+                        continue
+
+                    if price <= 0:
+                        continue
+
+                    # Filtro budget
+                    hotel_budget = query.max_price_hotel_eur if query.max_price_hotel_eur is not None else (query.max_price_eur if query.mode == "ACCOMMODATION_ONLY" else None)
+                    if hotel_budget and price > hotel_budget:
+                        continue
+
+                    # Estrazione nome / titolo
+                    name = ""
+                    name_loc = item.get("nameLocalized")
+                    if isinstance(name_loc, dict):
+                        name = name_loc.get("localizedStringWithTranslationPreference") or ""
+                    if not name:
+                        name = item.get("title") or f"Airbnb in {search_target}"
+
+                    # Normalizzazione rating a scala decimale (1.0 - 10.0)
+                    rating_str = item.get("avgRatingLocalized") or ""
+                    r_score = None
+                    if rating_str:
+                        m_score = re.search(r"([\d,\.]+)", rating_str)
+                        if m_score:
+                            try:
+                                r_val = float(m_score.group(1).replace(",", "."))
+                                r_score = round(r_val * 2.0, 1) if r_val <= 5.0 else round(r_val, 1)
+                            except Exception:
+                                pass
+
+                    # Dettagli camere e letti
+                    sc = item.get("structuredContent") or {}
+                    beds_info = []
+                    for line in sc.get("primaryLine", []):
+                        if isinstance(line, dict) and line.get("body"):
+                            beds_info.append(line.get("body"))
+                    beds_str = ", ".join(beds_info)
+
+                    deep_link = f"https://www.airbnb.it/rooms/{room_id}?check_in={checkin}&check_out={checkout}&adults={adults}"
+                    
+                    ctx_base = f"{checkin} to {checkout} | {search_target.capitalize()} ({query.nights}N) • Airbnb"
+                    ctx_meta = []
+                    if r_score:
+                        ctx_meta.append(f"Score {r_score}")
+                    ctx = f"{ctx_base} • {' • '.join(ctx_meta)}" if ctx_meta else ctx_base
+                    airbnb_vpn = resolve_accommodation_vpn(search_target, getattr(query, 'vpn_country', 'AUTO'))
+                    deals.append(TravelDeal(
+                        id=f"ABNB_{room_id}_{checkin}_{query.nights}N",
+                        provider="Airbnb Homes",
+                        deal_type="accommodation",
+                        trip_type="single",
+                        matrix_context=ctx,
+                        price_eur=price,
+                        required_vpn_country=airbnb_vpn,
+                        accommodation_name=name,
+                        deep_link=deep_link,
+                        airbnb_deep_link=deep_link,
+                        distance_to_center_km=None,
+                        stars=None,
+                        has_breakfast=False,
+                        review_score=r_score
+                    ))
+
+                    if len(deals) >= 15:
+                        break
+
+            # 3. Salvataggio in Redis per 24 ore
+            if deals and redis_client:
+                try:
+                    serialized = json.dumps([d.model_dump() for d in deals])
+                    if hasattr(redis_client, "setex"):
+                        redis_client.setex(cache_key, 86400, serialized)
+                except Exception as e:
+                    print(f"Redis Airbnb cache write error: {e}")
+
+            return deals
+        except Exception as e:
+            print(f"Airbnb Scraper Error: {e}")
+            return []
+

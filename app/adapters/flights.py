@@ -58,6 +58,13 @@ POS_CONFIG = {
     "PL": {"locale": "pl", "gl": "pl", "hl": "pl", "name": "Polonia", "flag": "🇵🇱", "market_ryanair": "pl/pl", "market_easyjet": "en", "market_wizz": "pl-pl"},
     "DE": {"locale": "de", "gl": "de", "hl": "de", "name": "Germania", "flag": "🇩🇪", "market_ryanair": "de/de", "market_easyjet": "de", "market_wizz": "de-de"},
     "FR": {"locale": "fr", "gl": "fr", "hl": "fr", "name": "Francia", "flag": "🇫🇷", "market_ryanair": "fr/fr", "market_easyjet": "fr", "market_wizz": "fr-fr"},
+    "BE": {"locale": "fr-be", "gl": "be", "hl": "fr", "name": "Belgio", "flag": "🇧🇪", "market_ryanair": "fr/be", "market_easyjet": "fr", "market_wizz": "en-gb"},
+    "NL": {"locale": "nl-nl", "gl": "nl", "hl": "nl", "name": "Paesi Bassi", "flag": "🇳🇱", "market_ryanair": "nl/nl", "market_easyjet": "nl", "market_wizz": "en-gb"},
+    "AT": {"locale": "de-at", "gl": "at", "hl": "de", "name": "Austria", "flag": "🇦🇹", "market_ryanair": "de/at", "market_easyjet": "de", "market_wizz": "de-de"},
+    "CH": {"locale": "de-ch", "gl": "ch", "hl": "de", "name": "Svizzera", "flag": "🇨🇭", "market_ryanair": "de/ch", "market_easyjet": "de", "market_wizz": "de-de"},
+    "IE": {"locale": "en-ie", "gl": "ie", "hl": "en", "name": "Irlanda", "flag": "🇮🇪", "market_ryanair": "en/ie", "market_easyjet": "en", "market_wizz": "en-gb"},
+    "GR": {"locale": "el-gr", "gl": "gr", "hl": "el", "name": "Grecia", "flag": "🇬🇷", "market_ryanair": "el/gr", "market_easyjet": "en", "market_wizz": "en-gb"},
+    "RO": {"locale": "ro-ro", "gl": "ro", "hl": "ro", "name": "Romania", "flag": "🇷🇴", "market_ryanair": "ro/ro", "market_easyjet": "en", "market_wizz": "en-gb"},
     "TR": {"locale": "tr", "gl": "tr", "hl": "tr", "name": "Turchia", "flag": "🇹🇷", "market_ryanair": "gb/en", "market_easyjet": "en", "market_wizz": "tr-tr"},
     "PT": {"locale": "pt-pt", "gl": "pt", "hl": "pt", "name": "Portogallo", "flag": "🇵🇹", "market_ryanair": "pt/pt", "market_easyjet": "pt", "market_wizz": "en-gb"}
 }
@@ -208,14 +215,31 @@ class FlightAdapter:
         redis_client=None
     ) -> list[TravelDeal]:
         raw_vpn = getattr(query, "vpn_country", "AUTO") or "AUTO"
-        dest_clean = destination.replace(".AIRPORT", "").replace(".CITY", "").strip().upper()
-        active_pos = AIRPORT_TO_COUNTRY.get(dest_clean, "IT") if raw_vpn.upper() in ("AUTO", "DEST") else raw_vpn.upper()
+        
+        # Estrai il primo codice IATA pulito a 3 lettere sia per origine che per destinazione
+        orig_tokens = [o.replace(".AIRPORT", "").replace(".CITY", "").strip().upper() for o in origin.split(",") if o.strip()]
+        dest_tokens = [d.replace(".AIRPORT", "").replace(".CITY", "").strip().upper() for d in destination.split(",") if d.strip()]
+        o_clean = orig_tokens[0][:3] if orig_tokens else "BGY"
+        d_clean = dest_tokens[0][:3] if dest_tokens else "CRL"
+
+        dest_country = AIRPORT_TO_COUNTRY.get(d_clean, "IT")
+        orig_country = AIRPORT_TO_COUNTRY.get(o_clean, "IT")
+
+        if raw_vpn.upper() in ("AUTO", "DEST"):
+            if dest_country != "IT":
+                active_pos = dest_country
+            elif orig_country == "IT" and dest_country == "IT":
+                # Tratta domestica italiana: arbitraggio POS su Spagna (tasse/commissioni carrier ridotte)
+                active_pos = "ES"
+            else:
+                active_pos = "ES"
+        else:
+            active_pos = raw_vpn.upper()
+
         active_vpn = active_pos if active_pos in POS_CONFIG else "IT"
 
         if not settings.rapidapi_key:
             await asyncio.sleep(0.1)
-            o_clean = origin.replace(".AIRPORT", "").replace(".CITY", "")
-            d_clean = destination.replace(".AIRPORT", "").replace(".CITY", "")
             return [TravelDeal(
                 id=f"MOCK_{date_from}_{o_clean}_{d_clean}_{active_vpn}_1",
                 provider="Direct Carrier (0% Markup)",
@@ -226,6 +250,8 @@ class FlightAdapter:
                 required_vpn_country=active_vpn,
                 flight_number="Ryanair FR1234",
                 departure_time="09:15",
+                origin=o_clean,
+                destination=d_clean,
                 deep_link=build_direct_airline_link("Ryanair", o_clean, d_clean, date_from, query.adults, is_direct=True, vpn_country=active_vpn)
             )]
 
@@ -295,9 +321,12 @@ class FlightAdapter:
                         flight_num = first_leg.get("flightInfo", {}).get("flightNumber", f"FLIGHT-{str(offer.get('token'))[:5]}")
                         depart_time = first_leg.get("departureTime", "")[:16].split("T")[-1] if "T" in first_leg.get("departureTime", "") else ""
                         
-                        actual_dep = first_leg.get("departureAirport", {}).get("code") or origin.replace(".AIRPORT", "").replace(".CITY", "")
-                        actual_arr = last_leg.get("arrivalAirport", {}).get("code") or destination.replace(".AIRPORT", "").replace(".CITY", "")
+                        actual_dep = (first_leg.get("departureAirport", {}).get("code") or o_clean).strip().upper()[:3]
+                        actual_arr = (last_leg.get("arrivalAirport", {}).get("code") or d_clean).strip().upper()[:3]
                         
+                        arr_country = AIRPORT_TO_COUNTRY.get(actual_arr, dest_country)
+                        deal_vpn = arr_country if raw_vpn.upper() in ("AUTO", "DEST") and arr_country in POS_CONFIG and arr_country != "IT" else active_vpn
+
                         stops_str = ""
                         if not is_direct:
                             stop_airports = [l.get("arrivalAirport", {}).get("code") for l in legs[:-1] if l.get("arrivalAirport", {}).get("code")]
@@ -312,7 +341,7 @@ class FlightAdapter:
                             query.adults,
                             flight_num,
                             is_direct=is_direct,
-                            vpn_country=active_vpn
+                            vpn_country=deal_vpn
                         )
                         ctx = f"{date_from} | {actual_dep} -> {actual_arr}"
                         
@@ -324,16 +353,22 @@ class FlightAdapter:
                             trip_type="oneway",
                             matrix_context=ctx,
                             price_eur=float(price),
-                            required_vpn_country=active_vpn,
+                            required_vpn_country=deal_vpn,
                             flight_number=f"{airline} {flight_num}{stops_str}",
                             departure_time=depart_time,
+                            origin=actual_dep,
+                            destination=actual_arr,
                             deep_link=direct_link
                         ))
+
                     except Exception as ex:
                         print(f"Error parsing flight offer: {ex}")
                 return deals
         except Exception as e:
-            print(f"Booking Flights API Error: {e}")
+            # PERFORMANCE: Log dettagliato per diagnosticare parametri non conformi a Booking Flights (es. 400 Bad Request)
+            resp = getattr(e, 'response', None)
+            detail = f" | Body: {resp.text[:250]}" if resp is not None and hasattr(resp, 'text') else ""
+            print(f"Booking Flights API Error: {e}{detail}")
             return []
 
     async def fetch_skyscanner(self, query: SearchQuery, redis_client=None) -> list[TravelDeal]:

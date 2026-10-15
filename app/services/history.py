@@ -28,7 +28,8 @@ def get_query_signature(q: dict | SearchQuery) -> str:
     bed = (data.get("bed_type") or "").lower()
     fac_list = data.get("facilities") or []
     fac = "-".join(sorted([f.lower().strip() for f in fac_list]))
-    return f"{m}:{tt}:{orig}:{dest}:{city}:{d_from}:{d_to}:N{nights}-{max_nights}:A{adults}:R{rooms}:D{direct}:S{stars}:P{max_p}:PH{max_ph}:DK{max_d}:BF{bf}:BT{bed}:F{fac}"
+    flex = 1 if data.get("flexible_dates") else 0
+    return f"{m}:{tt}:{orig}:{dest}:{city}:{d_from}:{d_to}:FLEX{flex}:N{nights}-{max_nights}:A{adults}:R{rooms}:D{direct}:S{stars}:P{max_p}:PH{max_ph}:DK{max_d}:BF{bf}:BT{bed}:F{fac}"
 
 def record_search_history(redis_client, query: SearchQuery, deals: list, max_items: int = 50):
     try:

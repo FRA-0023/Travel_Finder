@@ -10,6 +10,7 @@ class SearchQuery(BaseModel):
     hotel_city: Optional[str] = None
     date_from: str
     date_to: Optional[str] = None
+    flexible_dates: bool = False
     nights: int = 1
     max_nights: Optional[int] = None
     adults: int = 1
@@ -72,6 +73,9 @@ class TravelDeal(BaseModel):
     has_breakfast: Optional[bool] = None
     review_score: Optional[float] = None
     package_details: Optional[dict] = None
+    # Tratta aerea (Origine e Destinazione IATA)
+    origin: Optional[str] = None
+    destination: Optional[str] = None
     # Return flight fields for Round-Trip
     return_flight_number: Optional[str] = None
     return_departure_time: Optional[str] = None
@@ -80,4 +84,5 @@ class TravelDeal(BaseModel):
     return_origin: Optional[str] = None
     return_destination: Optional[str] = None
     airbnb_deep_link: Optional[str] = None
+
 

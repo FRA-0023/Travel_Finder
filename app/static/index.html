@@ -8,34 +8,54 @@
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231e3a8a'/><path d='M16 4l2.5 8.5H27l-7 5 2.5 8.5-6.5-5-6.5 5 2.5-8.5-7-5h8.5z' fill='%2360a5fa'/></svg>">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Alpine.js -->
+    <!-- Alpine.js Plugins & Core -->
+    <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <style>
         /* Design System Tokens (WCAG 2.2 AA compliant, 8pt Grid) */
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
         
         :root {
-            --bg-canvas: #09090b;
-            --surface-panel: rgba(18, 18, 22, 0.75);
-            --surface-card: rgba(24, 24, 30, 0.6);
-            --surface-elevated: rgba(34, 34, 42, 0.85);
-            --border-subtle: rgba(63, 63, 70, 0.45);
-            --border-highlight: rgba(59, 130, 246, 0.4);
-            --text-primary: #f4f4f5;
-            --text-secondary: #a1a1aa;
-            --text-muted: #71717a;
+            --bg-canvas: #07090e;
+            --surface-panel: rgba(15, 20, 32, 0.78);
+            --surface-card: rgba(20, 26, 42, 0.68);
+            --surface-elevated: rgba(26, 35, 56, 0.88);
+            --border-subtle: rgba(255, 255, 255, 0.08);
+            --border-highlight: rgba(59, 130, 246, 0.45);
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
             --interactive-accent: #3b82f6;
         }
 
+        /* ARCHITETTURA: Canvas tridimensionale a profondità stratificata.
+           Combina mesh radiale multifocale fissa con micro-griglia prospettica a bassa opacità (WCAG AA). */
         body {
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
             background-color: var(--bg-canvas);
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(30, 58, 138, 0.22) 0px, transparent 50%),
+                radial-gradient(at 100% 0%, rgba(99, 102, 241, 0.16) 0px, transparent 45%),
+                radial-gradient(at 50% 35%, rgba(15, 23, 42, 0.75) 0px, transparent 80%),
+                radial-gradient(at 85% 90%, rgba(14, 116, 144, 0.16) 0px, transparent 55%),
+                radial-gradient(at 15% 90%, rgba(67, 56, 202, 0.2) 0px, transparent 55%);
+            background-attachment: fixed;
             color: var(--text-primary);
             line-height: 1.5;
             -webkit-font-smoothing: antialiased;
-            zoom: 0.90;
-            -moz-transform: scale(0.90);
-            -moz-transform-origin: top center;
+        }
+
+        .bg-grid-pattern {
+            position: fixed;
+            inset: 0;
+            background-image: 
+                linear-gradient(to right, rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
+            background-size: 36px 36px;
+            pointer-events-none;
+            z-index: 1;
+            mask-image: radial-gradient(ellipse at 50% 25%, black 40%, transparent 85%);
+            -webkit-mask-image: radial-gradient(ellipse at 50% 25%, black 40%, transparent 85%);
         }
 
         .font-mono-num {
@@ -43,26 +63,36 @@
             font-feature-settings: "tnum" 1;
         }
 
+        /* Glassmorphism avanzato con specular rim highlight superiore e ombre multiple per effetto 3D */
         .glass-panel {
-            background: var(--surface-panel);
-            backdrop-filter: blur(16px);
+            background: linear-gradient(135deg, rgba(16, 22, 34, 0.82) 0%, rgba(11, 15, 25, 0.88) 100%);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
             border: 1px solid var(--border-subtle);
+            box-shadow: 
+                0 0 0 1px rgba(255, 255, 255, 0.03) inset,
+                0 1px 1px 0 rgba(255, 255, 255, 0.1) inset,
+                0 20px 45px -15px rgba(0, 0, 0, 0.75),
+                0 8px 16px -4px rgba(0, 0, 0, 0.5);
         }
 
         .input-dark {
-            background: rgba(12, 12, 16, 0.85);
-            border: 1px solid rgba(63, 63, 70, 0.6);
+            background: rgba(10, 14, 23, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.1);
             color: var(--text-primary);
-            transition: border-color 0.18s ease-out, box-shadow 0.18s ease-out;
+            transition: border-color 0.18s ease-out, box-shadow 0.18s ease-out, background 0.18s ease-out;
             min-height: 42px;
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.35) inset;
         }
         .input-dark:hover {
-            border-color: rgba(113, 113, 122, 0.8);
+            border-color: rgba(148, 163, 184, 0.4);
+            background: rgba(13, 18, 30, 0.95);
         }
         .input-dark:focus {
             border-color: #3b82f6;
-            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.25);
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.25), 0 1px 2px 0 rgba(0, 0, 0, 0.4) inset;
             outline: none;
+            background: rgba(15, 21, 35, 1);
         }
 
         .glow-button {
@@ -115,11 +145,15 @@
     </style>
 </head>
 <body class="min-h-screen relative overflow-x-hidden selection:bg-blue-500/30">
-    <!-- Background abstract glow -->
-    <div class="fixed top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-600/10 rounded-full blur-[120px] pointer-events-none"></div>
-    <div class="fixed bottom-[-10%] right-[-10%] w-[30%] h-[40%] bg-purple-600/10 rounded-full blur-[100px] pointer-events-none"></div>
+    <!-- Perspective Micro-Grid Layer (Depth & Technical Texture) -->
+    <div class="bg-grid-pattern"></div>
 
-    <div class="max-w-6xl mx-auto p-4 sm:p-6 md:p-8 relative z-10" x-data="travelApp()" x-init="initApp()">
+    <!-- Volumetric Ambient Light Elements (3D Atmospheric Lighting) -->
+    <div class="fixed -top-32 -left-32 w-[600px] h-[600px] bg-gradient-to-br from-blue-600/20 via-indigo-600/10 to-transparent rounded-full blur-[140px] pointer-events-none z-0"></div>
+    <div class="fixed top-1/4 -right-32 w-[550px] h-[550px] bg-gradient-to-bl from-cyan-500/12 via-blue-700/8 to-transparent rounded-full blur-[140px] pointer-events-none z-0"></div>
+    <div class="fixed -bottom-32 left-1/4 w-[700px] h-[550px] bg-gradient-to-tr from-purple-800/18 via-indigo-900/12 to-transparent rounded-full blur-[160px] pointer-events-none z-0"></div>
+
+    <div class="max-w-7xl mx-auto p-4 sm:p-6 md:p-8 relative z-10" x-data="travelApp()" x-init="initApp()">
         
         <!-- Header & Top Context Bar (Tight Spacing) -->
         <header class="mb-3 md:mb-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
@@ -304,10 +338,11 @@
             </div>
 
             <!-- Main Inputs Grid (Strict 8pt spacing) -->
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5">
+            <!-- TRADE-OFF: Griglia 4/4/4. Il vecchio 5/4/3 lasciava ~110px per input nella colonna Specifiche e troncava le label. -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-6">
                 
                 <!-- Column 1: Vectors & Hubs -->
-                <div class="lg:col-span-5 space-y-3.5">
+                <div class="lg:col-span-4 space-y-3.5 min-w-0">
                     <h3 class="text-xs font-bold tracking-widest text-zinc-400 uppercase flex items-center">
                         <span class="w-2.5 h-[2px] bg-blue-500 mr-2 rounded"></span> <span x-text="t('vectorsTitle')">Vettori & Destinazioni</span>
                     </h3>
@@ -370,46 +405,145 @@
                     </div>
                 </div>
 
-                <!-- Column 2: Timeline & Matrix Window -->
-                <div class="lg:col-span-4 space-y-3.5">
-                    <h3 class="text-xs font-bold tracking-widest text-zinc-400 uppercase flex items-center">
-                        <span class="w-2.5 h-[2px] bg-indigo-500 mr-2 rounded"></span> <span x-text="t('matrixTitle')">Finestra Matrix</span>
-                    </h3>
-                    
-                    <div>
-                        <div class="flex justify-between items-center mb-1">
-                            <label class="text-xs font-semibold text-zinc-300">
-                                <span x-text="t('startDate')">Data Inizio</span> 
-                                <span class="text-zinc-500 font-normal" x-text="'(' + t('fixedDate') + ')'"></span>
-                            </label>
-                            <span x-show="dateFromDayName" class="text-[11px] font-semibold text-indigo-300 bg-indigo-950/80 px-2 py-0.5 rounded-md border border-indigo-800/60 font-sans" x-text="dateFromDayName"></span>
-                        </div>
-                        <input type="date" x-model="query.date_from" :min="todayDate" class="w-full input-dark rounded-xl px-3.5 py-2 text-sm text-zinc-200 font-mono-num">
+                <!-- Column 2: Timeline, Date & Mini Calendar -->
+                <div class="lg:col-span-4 space-y-3 min-w-0">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-bold tracking-widest text-zinc-400 uppercase flex items-center">
+                            <span class="w-2.5 h-[2px] bg-indigo-500 mr-2 rounded"></span> 
+                            <span x-text="t('matrixTitle')">Date & Calendario Soggiorno</span>
+                        </h3>
+                        <button type="button" @click="showCalendar = !showCalendar" 
+                                class="text-[11px] font-semibold text-blue-400 hover:text-blue-300 flex items-center gap-1 bg-blue-950/50 hover:bg-blue-900/60 px-2.5 py-1 rounded-lg border border-blue-800/40 transition-colors">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                            <span x-text="showCalendar ? (lang === 'en' ? 'Hide Calendar' : 'Nascondi') : (lang === 'en' ? 'Show Calendar' : 'Mostra Calendario')"></span>
+                        </button>
                     </div>
                     
-                    <div>
-                        <div class="flex justify-between items-center mb-1">
-                            <label class="text-xs font-semibold text-zinc-300" x-text="t('endDate')">Data Fine (Finestra Flessibile)</label>
-                            <div class="flex items-center gap-1.5">
-                                <span x-show="dateToDayName" class="text-[11px] font-semibold text-indigo-300 bg-indigo-950/80 px-2 py-0.5 rounded-md border border-indigo-800/60 font-sans" x-text="dateToDayName"></span>
-                                <span class="text-zinc-500 text-[10px] uppercase" x-text="t('optional')">Opzionale</span>
+                    <!-- Inputs Row: Data Andata & Data Ritorno -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="min-w-0">
+                            <div class="flex justify-between items-center gap-1 mb-1">
+                                <label class="text-[11px] font-semibold text-zinc-300 leading-tight" x-text="query.flexible_dates ? t('flexStartLabel') : t('startDate')">Partenza</label>
+                                <span x-show="dateFromDayName" class="text-[10px] font-semibold text-blue-300 bg-blue-950/80 px-1.5 rounded border border-blue-800/60 flex-shrink-0" x-text="dateFromDayName.slice(0,3)"></span>
+                            </div>
+                            <input type="date" x-model="query.date_from" :min="todayDate" class="w-full input-dark rounded-xl px-2.5 py-1.5 text-xs text-zinc-200 font-mono-num">
+                        </div>
+                        
+                        <div class="min-w-0">
+                            <div class="flex justify-between items-center gap-1 mb-1">
+                                <label class="text-[11px] font-semibold text-zinc-300 leading-tight" x-text="query.flexible_dates ? t('flexEndLabel') : t('endDate')">Ritorno</label>
+                                <span x-show="dateToDayName" class="text-[10px] font-semibold text-indigo-300 bg-indigo-950/80 px-1.5 rounded border border-indigo-800/60 flex-shrink-0" x-text="dateToDayName.slice(0,3)"></span>
+                            </div>
+                            <input type="date" x-model="query.date_to" :min="query.date_from || todayDate" class="w-full input-dark rounded-xl px-2.5 py-1.5 text-xs text-zinc-200 font-mono-num">
+                        </div>
+                    </div>
+
+                    <!-- Visual Trip Duration Badge -->
+                    <template x-if="dateTripSummary">
+                        <div class="bg-gradient-to-r from-blue-950/40 via-indigo-950/30 to-purple-950/20 border border-blue-800/40 rounded-xl p-2.5 flex items-center justify-between text-xs shadow-sm">
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-7 h-7 rounded-lg bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400 text-xs font-bold flex-shrink-0">
+                                    📅
+                                </span>
+                                <div>
+                                    <div class="font-bold text-white tracking-wide text-xs flex items-center gap-1.5">
+                                        <span x-text="dateTripSummary.title"></span>
+                                        <span x-show="dateTripSummary.isComplete" class="text-[9px] bg-emerald-500/20 text-emerald-300 px-1 rounded border border-emerald-500/30">OK</span>
+                                    </div>
+                                    <div class="text-[10px] text-zinc-400 font-mono" x-text="dateTripSummary.sub"></div>
+                                </div>
+                            </div>
+                            <div class="text-right flex-shrink-0">
+                                <span class="text-[10px] font-mono px-2 py-0.5 rounded-full font-semibold" 
+                                      :class="query.flexible_dates ? 'bg-amber-950 text-amber-300 border border-amber-700/50' : 'bg-emerald-950 text-emerald-300 border border-emerald-700/50'"
+                                      x-text="query.flexible_dates ? (lang === 'en' ? 'Flexible Window' : 'Finestra Flessibile') : (lang === 'en' ? 'Fixed Dates' : 'Date Fisse')">
+                                </span>
                             </div>
                         </div>
-                        <input type="date" x-model="query.date_to" :min="query.date_from || todayDate" class="w-full input-dark rounded-xl px-3.5 py-2 text-sm text-zinc-200 font-mono-num">
-                        <p x-show="query.mode === 'ACCOMMODATION_ONLY' && !query.date_to" class="text-[11px] text-emerald-400/90 mt-1 flex items-center gap-1">
-                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                            <span>Imposta <strong>Data Fine</strong> per confrontare date di check-in alternative nella Matrice</span>
-                        </p>
-                        <p class="text-[11px] text-zinc-400 mt-1 flex items-center gap-1" x-show="matrixDaysCount > 1">
-                            <span class="w-1.5 h-1.5 rounded-full bg-indigo-400"></span>
-                            <span><span x-text="t('activeWindow')">Finestra attiva:</span> <strong class="text-indigo-300 font-mono-num" x-text="matrixDaysCount"></strong> <span x-text="t('permutedDays')">giorni permutati</span></span>
-                            <span x-show="matrixDaysCount >= 30" class="text-[10px] text-amber-400 font-semibold">(Max 30)</span>
-                        </p>
+                    </template>
+
+                    <!-- Interactive Mini-Calendar Component -->
+                    <div x-show="showCalendar" class="bg-zinc-950/85 rounded-xl border border-zinc-800/90 p-3 shadow-inner space-y-2">
+                        <!-- Month / Year Navigation Header -->
+                        <div class="flex items-center justify-between pb-1.5 border-b border-zinc-800">
+                            <button type="button" @click="calPrevMonth()" class="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors" title="Mese precedente">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+                            </button>
+                            <div class="font-semibold text-xs text-zinc-200 tracking-wide font-mono" x-text="calMonthLabel"></div>
+                            <button type="button" @click="calNextMonth()" class="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors" title="Mese successivo">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                            </button>
+                        </div>
+
+                        <!-- Days of Week Header (Lun -> Dom) -->
+                        <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-zinc-500 uppercase">
+                            <span>Lu</span><span>Ma</span><span>Me</span><span>Gi</span><span>Ve</span><span>Sa</span><span>Do</span>
+                        </div>
+
+                        <!-- Days Grid -->
+                        <div class="grid grid-cols-7 gap-1 text-center text-xs">
+                            <template x-for="(day, idx) in calDays" :key="idx">
+                                <button type="button"
+                                        @click="selectCalDay(day)"
+                                        @mouseenter="day.empty || day.isPast ? null : calHoverDate = day.dateStr"
+                                        @mouseleave="calHoverDate = null"
+                                        :disabled="day.empty || day.isPast"
+                                        class="h-7 w-full flex items-center justify-center rounded text-[11px] font-mono-num transition-all select-none"
+                                        :class="{
+                                            'opacity-0 pointer-events-none': day.empty,
+                                            'text-zinc-600 cursor-not-allowed opacity-40': day.isPast,
+                                            'hover:bg-zinc-800 text-zinc-300': !day.empty && !day.isPast && !day.isStart && !day.isEnd && !day.isInRange && !day.isHoverRange,
+                                            'bg-blue-600 text-white font-bold ring-2 ring-blue-400 shadow-md': day.isStart,
+                                            'bg-indigo-600 text-white font-bold ring-2 ring-indigo-400 shadow-md': day.isEnd,
+                                            'bg-blue-950/60 text-blue-200 font-semibold border-y border-blue-800/40': day.isInRange,
+                                            'bg-blue-900/30 text-blue-300 border-dashed border-y border-blue-700/40': day.isHoverRange && !day.isInRange,
+                                            'border border-zinc-600 font-bold': day.isToday && !day.isStart && !day.isEnd
+                                        }">
+                                    <span x-text="day.dayNumber"></span>
+                                </button>
+                            </template>
+                        </div>
+
+                        <!-- Step Helper Hint -->
+                        <div class="text-[11px] text-center pt-0.5 leading-snug">
+                            <span x-show="!query.date_to" class="text-blue-400 font-medium" x-text="query.flexible_dates ? t('calHintFlexEnd') : t('calHintEnd')"></span>
+                            <span x-show="query.date_to" class="text-emerald-400 font-medium" x-text="query.flexible_dates ? t('calHintFlexOk') : t('calHintOk')"></span>
+                        </div>
+
+                        <!-- Quick Presets: grid fissa 4 colonne, nessun overflow possibile -->
+                        <div x-show="!query.flexible_dates" class="pt-2 border-t border-zinc-800/80 space-y-1.5">
+                            <span class="block text-zinc-500 text-[10px] uppercase tracking-wider font-semibold" x-text="t('quickPick')">Scelta rapida</span>
+                            <div class="grid grid-cols-4 gap-1">
+                                <button type="button" @click="applyQuickDuration(3)" class="py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 text-[11px] transition-colors whitespace-nowrap" x-text="'3 ' + t('nightsShort')">3 notti</button>
+                                <button type="button" @click="applyQuickDuration(4)" class="py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 text-[11px] transition-colors whitespace-nowrap" x-text="'4 ' + t('nightsShort')">4 notti</button>
+                                <button type="button" @click="applyQuickDuration(7)" class="py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 text-[11px] transition-colors whitespace-nowrap" x-text="'7 ' + t('nightsShort')">7 notti</button>
+                                <button type="button" @click="clearReturnDate()" class="py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 text-zinc-400 border border-zinc-800 text-[11px] transition-colors whitespace-nowrap" x-text="t('oneWayShort')">Solo and.</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ARCHITETTURA: Scelta esplicita a due stati invece di checkbox ambigua.
+                         Date esatte = date_to è il ritorno/check-out. Finestra flessibile = date_from..date_to è
+                         l'intervallo di PARTENZE possibili e la durata viene da Notti min/max (colonna Specifiche). -->
+                    <div class="space-y-1.5">
+                        <label class="block text-xs font-semibold text-zinc-300" x-text="t('dateModeLabel')">Modalità date</label>
+                        <div class="grid grid-cols-2 gap-1.5 bg-zinc-950/70 p-1 rounded-xl border border-zinc-800">
+                            <button type="button" @click="setFlexible(false)"
+                                    :class="!query.flexible_dates ? 'bg-emerald-600/25 text-emerald-200 border border-emerald-600/50 font-bold' : 'text-zinc-400 hover:text-zinc-200 border border-transparent'"
+                                    class="py-1.5 px-2 rounded-lg text-xs transition-all text-center" x-text="t('dateModeFixed')">Date esatte</button>
+                            <button type="button" @click="setFlexible(true)"
+                                    :class="query.flexible_dates ? 'bg-amber-600/25 text-amber-200 border border-amber-600/50 font-bold' : 'text-zinc-400 hover:text-zinc-200 border border-transparent'"
+                                    class="py-1.5 px-2 rounded-lg text-xs transition-all text-center" x-text="t('dateModeFlex')">Finestra flessibile</button>
+                        </div>
+                        <p class="text-[11px] leading-snug text-zinc-400" x-text="dateModeExplanation"></p>
+                        <p x-show="query.flexible_dates && flexSearchEstimate" class="text-[11px] leading-snug font-mono"
+                           :class="flexSearchEstimate && flexSearchEstimate.calls > 40 ? 'text-rose-400' : 'text-amber-400'"
+                           x-text="flexSearchEstimate ? flexSearchEstimate.label : ''"></p>
                     </div>
                 </div>
 
                 <!-- Column 3: Specs & Budget -->
-                <div class="lg:col-span-3 space-y-3">
+                <div class="md:col-span-2 lg:col-span-4 space-y-3 min-w-0">
                     <h3 class="text-xs font-bold tracking-widest text-zinc-400 uppercase flex items-center">
                         <span class="w-2.5 h-[2px] bg-emerald-500 mr-2 rounded"></span> <span x-text="t('specsTitle')">Specifiche</span>
                     </h3>
@@ -426,35 +560,61 @@
                         </div>
                     </div>
                     
-                    <!-- Row 2: Stay Duration (Min & Max Nights) -->
-                    <div x-show="query.mode !== 'FLIGHT_ONLY' || query.trip_type === 'ROUND_TRIP'" class="grid grid-cols-2 gap-2.5">
-                        <div>
-                            <label class="block text-xs font-semibold text-zinc-300 mb-1" x-text="query.mode === 'FLIGHT_ONLY' ? (lang === 'en' ? 'Stay (Min)' : 'Notti (Min)') : (lang === 'en' ? 'Nights (Min)' : 'Notti (Min)')">Notti (Min)</label>
-                            <input type="number" x-model.number="query.nights" min="1" max="30" class="w-full input-dark rounded-xl px-2.5 py-2 text-sm text-center font-mono-num">
+                    <!-- Row 2: Durata soggiorno.
+                         ARCHITETTURA: con Date esatte la durata è DERIVATA da (ritorno - partenza) → campo in sola lettura,
+                         eliminando l'ambiguità "ho scelto 4 giorni ma ha cercato altro". Con Finestra flessibile diventa
+                         l'input primario (min/max notti) perché le date sono solo il range di partenza. -->
+                    <div x-show="query.mode !== 'FLIGHT_ONLY' || query.trip_type === 'ROUND_TRIP'"
+                         class="rounded-xl p-2.5 border transition-colors"
+                         :class="query.flexible_dates ? 'border-amber-700/50 bg-amber-950/15' : 'border-zinc-800 bg-zinc-950/30'">
+                        <div x-show="!query.flexible_dates" class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-semibold text-zinc-300" x-text="t('stayLength')">Durata soggiorno</span>
+                            <span class="text-sm font-bold text-white font-mono-num" x-text="query.date_to ? (query.nights + ' ' + (query.nights === 1 ? t('nightSingular') : t('nightsShort'))) : '—'"></span>
                         </div>
-                        <div>
-                            <div class="flex justify-between items-center mb-1">
-                                <label class="text-xs font-semibold text-zinc-300" x-text="lang === 'en' ? 'Max Nights' : 'Max Notti'">Max Notti</label>
-                                <span class="text-zinc-500 text-[10px] uppercase font-mono" x-text="t('optional')">Opt</span>
+                        <p x-show="!query.flexible_dates" class="text-[11px] text-zinc-500 mt-1 leading-snug" x-text="t('stayLengthFixedHint')"></p>
+
+                        <div x-show="query.flexible_dates" class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-xs font-semibold text-amber-200 mb-1" x-text="t('minNights')">Notti minime</label>
+                                <input type="number" x-model.number="query.nights" min="1" max="30" class="w-full input-dark rounded-xl px-2.5 py-2 text-sm text-center font-mono-num">
                             </div>
-                            <input type="number" x-model.number="query.max_nights" :min="query.nights || 1" :max="(query.nights || 1) + 5" placeholder="es. 3" class="w-full input-dark rounded-xl px-2.5 py-2 text-sm text-center font-mono-num">
+                            <div>
+                                <label class="block text-xs font-semibold text-amber-200 mb-1" x-text="t('maxNightsLabel')">Notti massime</label>
+                                <input type="number" x-model.number="query.max_nights" :min="query.nights || 1" :max="(query.nights || 1) + 5" :placeholder="query.nights" class="w-full input-dark rounded-xl px-2.5 py-2 text-sm text-center font-mono-num">
+                            </div>
                         </div>
+                        <p x-show="query.flexible_dates" class="text-[11px] text-amber-300/80 mt-1.5 leading-snug" x-text="t('stayLengthFlexHint')"></p>
                     </div>
 
-                    <!-- Row 3: Budget Filters (Flight & Hotel) -->
-                    <div class="grid grid-cols-2 gap-2.5">
-                        <div x-show="query.mode !== 'ACCOMMODATION_ONLY'" :class="query.mode === 'COMBINED' ? '' : 'col-span-2'">
-                            <label class="block text-xs font-semibold text-zinc-300 mb-1 truncate" x-text="t('maxPrice')">Max Volo (€)</label>
+                    <!-- Row 3: Budget Filter (Unified in COMBINED, dedicated in FLIGHT_ONLY or ACCOMMODATION_ONLY) -->
+                    <div>
+                        <!-- In modalità COMBINED: budget UNICO complessivo Volo + Alloggio -->
+                        <div x-show="query.mode === 'COMBINED'">
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="block text-xs font-semibold text-zinc-200 leading-tight" x-text="t('maxPriceBundle') || 'Max Volo + Alloggio (€)'">Max Volo + Alloggio (€)</label>
+                                <span class="text-[10px] text-zinc-500 font-mono" x-text="t('bundleBudgetHint') || 'Budget totale pacchetto'">Budget totale pacchetto</span>
+                            </div>
                             <div class="relative">
-                                <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500 text-xs font-mono font-medium">€</span>
-                                <input type="number" x-model.number="query.max_price_eur" placeholder="es. 150" class="w-full input-dark rounded-xl pl-6 pr-2 py-2 text-sm text-center font-mono-num">
+                                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 text-xs font-mono font-medium">€</span>
+                                <input type="number" x-model.number="query.max_price_eur" placeholder="es. 350" class="w-full input-dark rounded-xl pl-7 pr-3 py-2 text-sm font-mono-num placeholder:text-zinc-600">
                             </div>
                         </div>
-                        <div x-show="query.mode !== 'FLIGHT_ONLY'" :class="query.mode === 'COMBINED' ? '' : 'col-span-2'">
-                            <label class="block text-xs font-semibold text-zinc-300 mb-1 truncate" x-text="t('maxPriceHotel')">Max Hotel (€)</label>
+
+                        <!-- In modalità FLIGHT_ONLY: budget Volo -->
+                        <div x-show="query.mode === 'FLIGHT_ONLY'">
+                            <label class="block text-xs font-semibold text-zinc-300 mb-1 leading-tight" x-text="t('maxPrice')">Max Volo (€)</label>
                             <div class="relative">
                                 <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500 text-xs font-mono font-medium">€</span>
-                                <input type="number" x-model.number="query.max_price_hotel_eur" placeholder="es. 200" class="w-full input-dark rounded-xl pl-6 pr-2 py-2 text-sm text-center font-mono-num">
+                                <input type="number" x-model.number="query.max_price_eur" placeholder="es. 150" class="w-full input-dark rounded-xl pl-6 pr-2 py-2 text-sm text-center font-mono-num placeholder:text-zinc-600">
+                            </div>
+                        </div>
+
+                        <!-- In modalità ACCOMMODATION_ONLY: budget Alloggio -->
+                        <div x-show="query.mode === 'ACCOMMODATION_ONLY'">
+                            <label class="block text-xs font-semibold text-zinc-300 mb-1 leading-tight" x-text="t('maxPriceHotel')">Max Alloggio (€)</label>
+                            <div class="relative">
+                                <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500 text-xs font-mono font-medium">€</span>
+                                <input type="number" x-model.number="query.max_price_hotel_eur" placeholder="es. 200" class="w-full input-dark rounded-xl pl-6 pr-2 py-2 text-sm text-center font-mono-num placeholder:text-zinc-600">
                             </div>
                         </div>
                     </div>
@@ -865,7 +1025,7 @@
                         <tr class="bg-zinc-950/80 text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800/80">
                             <th class="px-5 py-3 font-bold" x-text="t('colProvider')">Asset / Provider</th>
                             <th class="px-5 py-3 font-bold" x-text="t('colDetails')">Dettagli Tratta / Struttura</th>
-                            <th class="px-5 py-3 font-bold" x-text="t('colTiming')">Timing / Soggiorno</th>
+                            <th class="px-5 py-3 font-bold text-center whitespace-nowrap min-w-[140px]" x-text="t('colTiming')">Timing / Soggiorno</th>
                             <th class="px-5 py-3 font-bold text-right" x-text="t('colPrice')">Valore (EUR)</th>
                             <th class="px-5 py-3 font-bold text-center" x-text="t('colAction')">Acquisto (0% Markup)</th>
                         </tr>
@@ -894,29 +1054,107 @@
                                     </div>
                                 </td>
 
-                                <td class="px-5 py-4">
-                                    <div class="text-sm font-semibold text-blue-400 flex items-center gap-1.5">
-                                        <span x-text="deal.flight_number || deal.accommodation_name"></span>
-                                        <span x-show="deal.deal_type === 'package' && deal.accommodation_name" class="text-zinc-300 font-normal text-xs" x-text="'+ ' + deal.accommodation_name"></span>
-                                    </div>
-                                    <div class="text-[11px] text-zinc-400 mt-1 font-medium" x-show="deal.matrix_context" x-text="deal.matrix_context.replace('➔', 'to')"></div>
+                                <td class="px-5 py-4 min-w-[280px]">
+                                    <!-- ARCHITETTURA: per i bundle i dati vengono letti dai campi strutturati di package_details
+                                         (non dal parsing di matrix_context), così la UI non dipende dal formato della stringa. -->
+                                    <template x-if="deal.deal_type === 'package' && deal.package_details">
+                                        <div class="space-y-1.5 text-xs">
+                                            <div class="flex items-start gap-2">
+                                                <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-blue-950/80 text-blue-300 border border-blue-800/50 flex-shrink-0" x-text="t('pkgFlight')"></span>
+                                                <div class="min-w-0">
+                                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                                        <span class="text-zinc-100 font-semibold" x-text="(deal.package_details.carrier || '') + (deal.package_details.is_round_trip ? ' • A/R' : ' • ' + t('oneWayShort'))"></span>
+                                                        <span class="text-[10px] font-mono font-bold text-blue-300 bg-blue-950/80 px-1.5 py-0.5 rounded border border-blue-800/50" x-text="getOutboundRoute(deal)"></span>
+                                                        <template x-if="deal.package_details.is_round_trip && getReturnRoute(deal)">
+                                                            <span class="text-[10px] font-mono font-bold text-indigo-300 bg-indigo-950/80 px-1.5 py-0.5 rounded border border-indigo-800/50" x-text="getReturnRoute(deal)"></span>
+                                                        </template>
+                                                        <template x-if="getDealVpn(deal, 'flight')">
+                                                            <span class="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-indigo-300 bg-indigo-950/90 px-1.5 py-0.5 rounded border border-indigo-700/60"
+                                                                  :title="'Tariffa POS consigliata volo: ' + getVpnInfo(getDealVpn(deal, 'flight')).name">
+                                                                <span x-text="getVpnInfo(getDealVpn(deal, 'flight')).flag"></span>
+                                                                <span x-text="'VPN ' + getDealVpn(deal, 'flight')"></span>
+                                                            </span>
+                                                        </template>
+                                                    </div>
+                                                    <div class="text-zinc-400 font-mono-num mt-0.5">
+                                                        <span x-text="t('pkgOutbound') + ' ' + (deal.package_details.checkin || '') + (deal.package_details.outbound_time ? ' ' + deal.package_details.outbound_time : '')"></span>
+                                                        <template x-if="deal.package_details.is_round_trip">
+                                                            <span x-text="' · ' + t('pkgReturn') + ' ' + (deal.package_details.checkout || '') + (deal.package_details.return_time ? ' ' + deal.package_details.return_time : '')"></span>
+                                                        </template>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="flex items-start gap-2">
+                                                <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded flex-shrink-0"
+                                                      :class="isAirbnbDeal(deal) ? 'bg-rose-950/80 text-rose-300 border border-rose-800/50' : 'bg-emerald-950/80 text-emerald-300 border border-emerald-800/50'"
+                                                      x-text="isAirbnbDeal(deal) ? 'AIRBNB' : t('pkgStay')"></span>
+
+                                                <div class="min-w-0">
+                                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                                        <span class="text-zinc-100 font-semibold" x-text="deal.package_details.hotel_name || deal.accommodation_name"></span>
+                                                        <template x-if="getDealVpn(deal, 'hotel')">
+                                                            <span class="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-emerald-300 bg-emerald-950/90 px-1.5 py-0.5 rounded border border-emerald-700/60"
+                                                                  :title="'Geotargeting consigliato alloggio: ' + getVpnInfo(getDealVpn(deal, 'hotel')).name">
+                                                                <span x-text="getVpnInfo(getDealVpn(deal, 'hotel')).flag"></span>
+                                                                <span x-text="'VPN ' + getDealVpn(deal, 'hotel')"></span>
+                                                            </span>
+                                                        </template>
+                                                    </div>
+                                                    <div class="text-zinc-400 font-mono-num" x-text="t('pkgCheckin') + ' ' + deal.package_details.checkin + ' → ' + t('pkgCheckout') + ' ' + deal.package_details.checkout + ' (' + deal.package_details.nights + ' ' + (deal.package_details.nights === 1 ? t('nightSingular') : t('nightsShort')) + ')'"></div>
+                                                    <div class="flex flex-wrap gap-1 mt-1">
+                                                        <span x-show="deal.package_details.stars" class="text-[10px] px-1.5 rounded bg-zinc-800 text-amber-300" x-text="(deal.package_details.stars || '') + '★'"></span>
+                                                        <span x-show="deal.package_details.review_score" class="text-[10px] px-1.5 rounded bg-zinc-800 text-zinc-200" x-text="'Score ' + deal.package_details.review_score"></span>
+                                                        <span x-show="deal.package_details.distance_km !== null && deal.package_details.distance_km !== undefined" class="text-[10px] px-1.5 rounded bg-zinc-800 text-zinc-300" x-text="(deal.package_details.distance_km || 0).toFixed(1) + ' km ' + t('pkgCenter')"></span>
+                                                        <span x-show="deal.package_details.breakfast" class="text-[10px] px-1.5 rounded bg-emerald-950 text-emerald-300" x-text="t('pkgBreakfast')"></span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </template>
+                                    <template x-if="deal.deal_type !== 'package'">
+                                        <div>
+                                            <div class="flex items-center gap-2 flex-wrap">
+                                                <span class="text-sm font-semibold text-blue-400" x-text="deal.flight_number || deal.accommodation_name"></span>
+                                                <template x-if="deal.deal_type === 'flight' && getOutboundRoute(deal)">
+                                                    <span class="text-[10px] font-mono font-bold text-blue-300 bg-blue-950/80 px-1.5 py-0.5 rounded border border-blue-800/50" x-text="getOutboundRoute(deal)"></span>
+                                                </template>
+                                                <template x-if="deal.deal_type === 'flight' && deal.trip_type === 'round_trip' && getReturnRoute(deal)">
+                                                    <span class="text-[10px] font-mono font-bold text-indigo-300 bg-indigo-950/80 px-1.5 py-0.5 rounded border border-indigo-800/50" x-text="getReturnRoute(deal)"></span>
+                                                </template>
+                                                <template x-if="getDealVpn(deal)">
+                                                    <span class="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-indigo-300 bg-indigo-950/90 px-1.5 py-0.5 rounded border border-indigo-700/60"
+                                                          :title="'Arbitraggio VPN consigliato: ' + getVpnInfo(getDealVpn(deal)).name">
+                                                        <span x-text="getVpnInfo(getDealVpn(deal)).flag"></span>
+                                                        <span x-text="'VPN ' + getDealVpn(deal)"></span>
+                                                    </span>
+                                                </template>
+                                            </div>
+                                            <div class="text-[11px] text-zinc-400 mt-1 font-medium" x-show="deal.matrix_context" x-text="deal.matrix_context"></div>
+                                        </div>
+                                    </template>
                                 </td>
 
-                                <td class="px-5 py-4 text-xs font-mono-num text-zinc-300">
-                                    <div class="space-y-1">
-                                        <div x-show="deal.departure_time" class="flex items-center gap-1.5 text-zinc-200">
-                                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-950/80 text-blue-400 border border-blue-800/40">AND</span>
-                                            <span class="font-semibold" x-text="deal.departure_time"></span>
+                                <td class="px-5 py-4 text-xs font-mono-num text-zinc-300 text-center whitespace-nowrap min-w-[140px]">
+                                    <div class="flex flex-col items-center justify-center space-y-2">
+                                        <div x-show="deal.deal_type === 'flight' || deal.departure_time" class="flex flex-col items-center">
+                                            <div class="inline-flex items-center justify-center gap-1.5 text-zinc-200">
+                                                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-950/80 text-blue-400 border border-blue-800/40">AND</span>
+                                                <span class="font-semibold text-xs whitespace-nowrap" x-text="deal.departure_time || '--:--'"></span>
+                                            </div>
+                                            <div x-show="getOutboundRoute(deal)" class="text-[10px] font-mono text-zinc-400 whitespace-nowrap tracking-wide mt-0.5" x-text="getOutboundRoute(deal)"></div>
                                         </div>
-                                        <div x-show="deal.return_departure_time" class="flex items-center gap-1.5 text-zinc-200">
-                                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-950/80 text-indigo-400 border border-indigo-800/40">RIT</span>
-                                            <span class="font-semibold" x-text="deal.return_departure_time"></span>
+                                        <div x-show="(deal.deal_type === 'package' && deal.package_details && deal.package_details.is_round_trip) || deal.trip_type === 'round_trip' || deal.return_departure_time" class="flex flex-col items-center pt-0.5">
+                                            <div class="inline-flex items-center justify-center gap-1.5 text-zinc-200">
+                                                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-950/80 text-indigo-400 border border-indigo-800/40">RIT</span>
+                                                <span class="font-semibold text-xs whitespace-nowrap" x-text="deal.return_departure_time || '--:--'"></span>
+                                            </div>
+                                            <div x-show="getReturnRoute(deal)" class="text-[10px] font-mono text-zinc-400 whitespace-nowrap tracking-wide mt-0.5" x-text="getReturnRoute(deal)"></div>
                                         </div>
-                                        <div x-show="deal.deal_type === 'package' && deal.package_details" class="text-[10px] text-zinc-400 flex items-center gap-1 pt-0.5">
+                                        <div x-show="deal.deal_type === 'package' && deal.package_details" class="text-[10px] text-zinc-400 flex items-center justify-center gap-1 pt-1.5 border-t border-zinc-800/60 mt-0.5 whitespace-nowrap w-full">
                                             <span>🏨</span>
                                             <span x-text="deal.package_details.nights + ' ' + (deal.package_details.nights > 1 ? 'Notti' : 'Notte')"></span>
                                         </div>
-                                        <div x-show="deal.deal_type === 'accommodation'" class="text-zinc-400 text-xs flex items-center gap-1">
+                                        <div x-show="deal.deal_type === 'accommodation'" class="text-zinc-400 text-xs flex items-center justify-center gap-1 whitespace-nowrap">
                                             <span>🏨 Check-in</span>
                                         </div>
                                     </div>
@@ -939,79 +1177,72 @@
                                                class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-[11px] font-bold text-blue-200 bg-blue-900/40 hover:bg-blue-800/70 rounded-lg transition-all border border-blue-700/60 hover:border-blue-500 shadow-sm"
                                                :aria-label="t('voloBtn')">
                                                 <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
-                                                <span x-text="deal.package_details.is_round_trip ? (t('voloAndata') || 'ANDATA') : t('voloBtn')">VOLO (0% OTA)</span>
+                                                <span x-text="deal.package_details.is_round_trip ? (t('voloAndata') || 'ANDATA') : t('voloBtn')">VOLO</span>
                                             </a>
                                             <template x-if="deal.package_details.return_flight_link">
                                                 <a :href="deal.package_details.return_flight_link" target="_blank"
                                                    class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-[11px] font-bold text-indigo-200 bg-indigo-900/40 hover:bg-indigo-800/70 rounded-lg transition-all border border-indigo-700/60 hover:border-indigo-500 shadow-sm">
                                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
-                                                    <span x-text="t('voloRitorno') || 'RITORNO'">RITORNO (0% OTA)</span>
+                                                    <span x-text="t('voloRitorno') || 'RITORNO'">RITORNO</span>
                                                 </a>
                                             </template>
-                                            <div class="grid grid-cols-2 gap-1.5">
-                                                <a :href="deal.package_details.hotel_link" target="_blank"
-                                                   class="flex flex-col items-center justify-center py-1.5 px-1 text-[11px] font-bold text-emerald-200 bg-emerald-950/60 hover:bg-emerald-800/70 rounded-lg transition-all border border-emerald-700/60 hover:border-emerald-500 shadow-sm leading-tight text-center"
-                                                   :title="t('hotelBtn')">
-                                                    <div class="flex items-center gap-1">
-                                                        <svg class="w-3 h-3 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-                                                        <span>Booking</span>
-                                                    </div>
-                                                    <span class="text-[8px] bg-emerald-800/80 text-emerald-200 px-1.5 py-0.5 rounded mt-0.5 font-sans whitespace-nowrap tracking-tight" :title="query.adults >= 3 ? 'Tariffa hotel verificata' : 'Consigliato (Miglior tariffa verificata)'" x-text="query.adults >= 3 ? 'Verificato' : 'Top'"></span>
-                                                </a>
-                                                <a x-show="deal.airbnb_deep_link" :href="deal.airbnb_deep_link" target="_blank"
-                                                   class="flex flex-col items-center justify-center py-1.5 px-1 text-[11px] font-bold text-rose-200 bg-rose-950/60 hover:bg-rose-800/70 rounded-lg border border-rose-700/60 hover:border-rose-500 transition-all shadow-sm leading-tight text-center"
-                                                   :title="t('airbnbBenchmarkTitle')">
-                                                    <div class="flex items-center gap-1">
-                                                        <svg class="w-3 h-3 text-rose-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-                                                        <span>Airbnb</span>
-                                                    </div>
-                                                    <span class="text-[8px] bg-rose-800/80 text-rose-200 px-1.5 py-0.5 rounded mt-0.5 font-sans whitespace-nowrap tracking-tight" :title="query.adults >= 3 ? 'Consigliato per 3+ ospiti (Appartamento)' : 'Benchmark appartamenti privati'" x-text="query.adults >= 3 ? 'Top 3+p' : 'Bench'"></span>
-                                                </a>
-                                            </div>
-                                            <div x-show="deal.required_vpn_country && deal.required_vpn_country !== 'IT'" class="text-[10px] text-indigo-400 font-medium mt-0.5 flex items-center justify-center gap-1">
-                                                <span x-text="t('activateVpn') + ' ' + deal.required_vpn_country"></span>
-                                            </div>
+                                            <!-- ARCHITETTURA: Mostra solo il link effettivo dell'alloggio verificato.
+                                                 Rimosso il benchmark fittizio Airbnb per eliminare rumore visivo e compattare la UX. -->
+                                            <a :href="deal.package_details.hotel_link" target="_blank"
+                                               class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-[11px] font-bold rounded-lg transition-all shadow-sm leading-tight text-center"
+                                               :class="isAirbnbDeal(deal) ? 'text-rose-200 bg-rose-950/60 hover:bg-rose-800/70 border border-rose-700/60 hover:border-rose-500' : 'text-emerald-200 bg-emerald-950/60 hover:bg-emerald-800/70 border border-emerald-700/60 hover:border-emerald-500'"
+                                               :title="isAirbnbDeal(deal) ? 'Airbnb' : t('hotelBtn')">
+                                                <template x-if="isAirbnbDeal(deal)">
+                                                    <svg class="w-3.5 h-3.5 text-rose-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+                                                </template>
+                                                <template x-if="!isAirbnbDeal(deal)">
+                                                    <svg class="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                                                </template>
+                                                <span><span x-text="getAccommodationProvider(deal)"></span> (<span class="font-mono" x-text="'€' + (deal.package_details.hotel_price ? deal.package_details.hotel_price.toFixed(0) : '')"></span>)</span>
+                                            </a>
+                                            <template x-if="getDealVpn(deal)">
+                                                <div class="text-[10px] text-indigo-300 font-semibold mt-1 flex items-center justify-center gap-1.5">
+                                                    <span x-text="getVpnInfo(getDealVpn(deal)).flag"></span>
+                                                    <span x-text="t('activateVpn') + ' ' + getDealVpn(deal) + ' (' + getVpnInfo(getDealVpn(deal)).name + ')'"></span>
+                                                </div>
+                                            </template>
                                         </div>
                                     </template>
                                     <template x-if="deal.deal_type !== 'package'">
                                         <div class="flex flex-col gap-1.5 min-w-[155px]">
                                             <template x-if="deal.deal_type === 'accommodation'">
-                                                <div class="grid grid-cols-2 gap-1.5">
-                                                    <a :href="deal.deep_link" target="_blank"
-                                                       class="flex flex-col items-center justify-center py-1.5 px-1 text-xs font-bold text-emerald-200 bg-emerald-950/60 hover:bg-emerald-800/70 rounded-lg transition-all border border-emerald-700/60 hover:border-emerald-500 shadow-sm leading-tight text-center">
-                                                        <div class="flex items-center gap-1">
-                                                            <svg class="w-3 h-3 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-                                                            <span>Booking</span>
-                                                        </div>
-                                                        <span class="text-[9px] bg-emerald-800/80 text-emerald-200 px-1.5 py-0.5 rounded mt-0.5 font-mono whitespace-nowrap">€<span x-text="deal.price_eur.toFixed(0)"></span></span>
-                                                    </a>
-                                                    <a x-show="deal.airbnb_deep_link" :href="deal.airbnb_deep_link" target="_blank"
-                                                       class="flex flex-col items-center justify-center py-1.5 px-1 text-xs font-bold text-rose-200 bg-rose-950/60 hover:bg-rose-800/70 rounded-lg border border-rose-700/60 hover:border-rose-500 transition-all shadow-sm leading-tight text-center"
-                                                       :title="t('airbnbBenchmarkTitle')">
-                                                        <div class="flex items-center gap-1">
-                                                            <svg class="w-3 h-3 text-rose-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-                                                            <span>Airbnb</span>
-                                                        </div>
-                                                        <span class="text-[8px] bg-rose-800/80 text-rose-200 px-1.5 py-0.5 rounded mt-0.5 font-sans whitespace-nowrap">Bench</span>
-                                                    </a>
-                                                </div>
+                                                <a :href="deal.deep_link" target="_blank"
+                                                   class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg transition-all shadow-sm leading-tight text-center"
+                                                   :class="isAirbnbDeal(deal) ? 'text-rose-200 bg-rose-950/60 hover:bg-rose-800/70 border border-rose-700/60 hover:border-rose-500' : 'text-emerald-200 bg-emerald-950/60 hover:bg-emerald-800/70 border border-emerald-700/60 hover:border-emerald-500'"
+                                                   :title="isAirbnbDeal(deal) ? 'Airbnb' : t('hotelBtn')">
+                                                    <template x-if="isAirbnbDeal(deal)">
+                                                        <svg class="w-3.5 h-3.5 text-rose-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+                                                    </template>
+                                                    <template x-if="!isAirbnbDeal(deal)">
+                                                        <svg class="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                                                    </template>
+                                                    <span><span x-text="getAccommodationProvider(deal)"></span> (<span class="font-mono" x-text="'€' + deal.price_eur.toFixed(0)"></span>)</span>
+                                                </a>
                                             </template>
                                             <template x-if="deal.deal_type === 'flight'">
                                                 <div class="flex flex-col gap-1.5">
                                                     <a :href="deal.deep_link" target="_blank" class="inline-flex items-center justify-center px-4 py-2 text-xs font-bold text-zinc-200 bg-zinc-800 hover:bg-zinc-700 hover:text-white rounded-lg transition-all border border-zinc-700 hover:border-zinc-500"
                                                        :class="deal.is_best ? 'bg-amber-600/20 border-amber-500/50 hover:bg-amber-600/40 hover:border-amber-400 text-amber-200' : ''">
-                                                        <span x-text="deal.trip_type === 'round_trip' ? (t('voloAndata') || 'ANDATA (0% OTA)') : t('acquireBtn')">ACQUIRE</span>
+                                                        <span x-text="deal.trip_type === 'round_trip' ? (t('voloAndata') || 'ANDATA') : t('acquireBtn')">ACQUIRE</span>
                                                     </a>
                                                     <template x-if="deal.trip_type === 'round_trip' && deal.return_deep_link">
                                                         <a :href="deal.return_deep_link" target="_blank" class="inline-flex items-center justify-center px-3 py-1.5 text-xs font-bold text-indigo-200 bg-indigo-900/40 hover:bg-indigo-800/70 rounded-lg transition-all border border-indigo-700/60 hover:border-indigo-500">
-                                                            <span x-text="t('voloRitorno') || 'RITORNO (0% OTA)'">RITORNO (0% OTA)</span>
+                                                            <span x-text="t('voloRitorno') || 'RITORNO'">RITORNO</span>
                                                         </a>
                                                     </template>
                                                 </div>
                                             </template>
-                                            <div x-show="deal.required_vpn_country && deal.required_vpn_country !== 'IT'" class="text-[10px] text-indigo-400 font-medium mt-0.5 flex items-center justify-center gap-1">
-                                                <span x-text="t('activateVpn') + ' ' + deal.required_vpn_country"></span>
-                                            </div>
+                                            <template x-if="getDealVpn(deal)">
+                                                <div class="text-[10px] text-indigo-300 font-semibold mt-1 flex items-center justify-center gap-1.5">
+                                                    <span x-text="getVpnInfo(getDealVpn(deal)).flag"></span>
+                                                    <span x-text="t('activateVpn') + ' ' + getDealVpn(deal) + ' (' + getVpnInfo(getDealVpn(deal)).name + ')'"></span>
+                                                </div>
+                                            </template>
                                         </div>
                                     </template>
                                 </td>
@@ -1032,28 +1263,83 @@
                             <div class="flex justify-between items-start gap-2 mb-2">
                                 <div>
                                     <div class="flex items-center gap-1.5 flex-wrap">
-                                        <h3 class="text-sm font-bold text-white" x-text="deal.sub_provider || deal.provider"></h3>
+                                        <h3 class="text-sm font-bold text-white" x-text="deal.sub_provider || (deal.deal_type === 'package' ? 'Smart Package' : deal.provider)"></h3>
                                         <span x-show="deal.is_best" class="text-[9px] font-extrabold uppercase bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded border border-amber-500/30">BEST</span>
-                                        <span x-show="deal.required_vpn_country && deal.required_vpn_country !== 'IT'" class="text-[9px] font-extrabold uppercase bg-indigo-950/80 text-indigo-300 px-1.5 py-0.5 rounded border border-indigo-700/50 flex items-center gap-1">
-                                            <svg class="w-2.5 h-2.5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                                            <span x-text="'VPN ' + deal.required_vpn_country"></span>
-                                        </span>
+                                        <template x-if="getDealVpn(deal)">
+                                            <span class="text-[9px] font-extrabold uppercase bg-indigo-950/90 text-indigo-300 px-1.5 py-0.5 rounded border border-indigo-700/60 flex items-center gap-1">
+                                                <span x-text="getVpnInfo(getDealVpn(deal)).flag"></span>
+                                                <span x-text="'VPN ' + getDealVpn(deal)"></span>
+                                            </span>
+                                        </template>
                                     </div>
-                                    <p class="text-xs text-blue-400 font-semibold mt-0.5" x-text="deal.flight_number || deal.accommodation_name"></p>
+                                    <template x-if="deal.deal_type !== 'package'">
+                                        <p class="text-xs text-blue-400 font-semibold mt-0.5" x-text="deal.flight_number || deal.accommodation_name"></p>
+                                    </template>
                                 </div>
                                 <div class="text-right font-mono-num">
                                     <div class="text-base font-extrabold" :class="deal.is_best ? 'text-amber-400' : 'text-white'" x-text="'€' + deal.price_eur.toFixed(2)"></div>
                                     <div x-show="deal.deal_type === 'package' && deal.package_details" class="text-[10px] text-zinc-400">
-                                        V €<span x-text="deal.package_details && deal.package_details.flight_price ? deal.package_details.flight_price.toFixed(0) : ''"></span> + H €<span x-text="deal.package_details && deal.package_details.hotel_price.toFixed(0) : ''"></span>
+                                        V €<span x-text="deal.package_details && deal.package_details.flight_price ? deal.package_details.flight_price.toFixed(0) : ''"></span> + H €<span x-text="deal.package_details && deal.package_details.hotel_price ? deal.package_details.hotel_price.toFixed(0) : ''"></span>
                                     </div>
                                     <div x-show="deal.deal_type !== 'package' && deal.trip_type === 'round_trip' && deal.package_details" class="text-[10px] text-zinc-400">
-                                        Andata €<span x-text="deal.package_details && deal.package_details.outbound_price ? deal.package_details.outbound_price.toFixed(0) : ''"></span> + Ritorno €<span x-text="deal.package_details && deal.package_details.return_price.toFixed(0) : ''"></span>
+                                        Andata €<span x-text="deal.package_details && deal.package_details.outbound_price ? deal.package_details.outbound_price.toFixed(0) : ''"></span> + Ritorno €<span x-text="deal.package_details && deal.package_details.return_price ? deal.package_details.return_price.toFixed(0) : ''"></span>
                                     </div>
                                 </div>
                             </div>
 
                             <!-- Context & Metadati -->
-                            <p class="text-xs text-zinc-400 mb-2.5" x-text="deal.matrix_context"></p>
+                            <!-- ARCHITETTURA: Anche su mobile i bundle leggono i campi strutturati di package_details,
+                                 separando chiaramente la tratta aerea dalle specifiche dell'alloggio. -->
+                            <template x-if="deal.deal_type === 'package' && deal.package_details">
+                                <div class="space-y-1.5 text-xs mb-2.5 bg-zinc-950/40 p-2.5 rounded-lg border border-zinc-800/40">
+                                    <div class="flex items-start gap-2">
+                                        <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-blue-950/80 text-blue-300 border border-blue-800/50 flex-shrink-0" x-text="t('pkgFlight')"></span>
+                                        <div class="min-w-0">
+                                            <div class="flex items-center gap-1 flex-wrap">
+                                                <span class="text-zinc-100 font-semibold" x-text="(deal.package_details.carrier || '') + (deal.package_details.is_round_trip ? ' • A/R' : ' • ' + t('oneWayShort'))"></span>
+                                                <template x-if="getDealVpn(deal, 'flight')">
+                                                    <span class="inline-flex items-center gap-1 text-[9px] font-mono font-bold text-indigo-300 bg-indigo-950/90 px-1.5 py-0.2 rounded border border-indigo-700/60">
+                                                        <span x-text="getVpnInfo(getDealVpn(deal, 'flight')).flag"></span>
+                                                        <span x-text="'VPN ' + getDealVpn(deal, 'flight')"></span>
+                                                    </span>
+                                                </template>
+                                            </div>
+                                            <div class="space-y-0.5 mt-1 font-mono-num text-[11px]">
+                                                <div class="flex items-center gap-1.5 text-zinc-300">
+                                                    <span class="text-[9px] font-bold px-1 py-0.2 rounded bg-blue-950/80 text-blue-400 border border-blue-800/40">AND</span>
+                                                    <span class="font-semibold text-zinc-200" x-text="(deal.package_details.checkin || '') + (deal.package_details.outbound_time ? ' ' + deal.package_details.outbound_time : '')"></span>
+                                                    <span x-show="getOutboundRoute(deal)" class="text-[10px] text-zinc-400 font-mono" x-text="getOutboundRoute(deal)"></span>
+                                                </div>
+                                                <template x-if="deal.package_details.is_round_trip">
+                                                    <div class="flex items-center gap-1.5 text-zinc-300">
+                                                        <span class="text-[9px] font-bold px-1 py-0.2 rounded bg-indigo-950/80 text-indigo-400 border border-indigo-800/40">RIT</span>
+                                                        <span class="font-semibold text-zinc-200" x-text="(deal.package_details.checkout || '') + (deal.package_details.return_time ? ' ' + deal.package_details.return_time : '')"></span>
+                                                        <span x-show="getReturnRoute(deal)" class="text-[10px] text-zinc-400 font-mono" x-text="getReturnRoute(deal)"></span>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-start gap-2 pt-1.5 border-t border-zinc-800/50">
+                                        <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded flex-shrink-0"
+                                              :class="isAirbnbDeal(deal) ? 'bg-rose-950/80 text-rose-300 border border-rose-800/50' : 'bg-emerald-950/80 text-emerald-300 border border-emerald-800/50'"
+                                              x-text="isAirbnbDeal(deal) ? 'AIRBNB' : t('pkgStay')"></span>
+                                        <div class="min-w-0">
+                                            <div class="text-zinc-100 font-semibold" x-text="deal.package_details.hotel_name || deal.accommodation_name"></div>
+                                            <div class="text-zinc-400 font-mono-num text-[11px]" x-text="t('pkgCheckin') + ' ' + deal.package_details.checkin + ' → ' + t('pkgCheckout') + ' ' + deal.package_details.checkout + ' (' + deal.package_details.nights + ' ' + (deal.package_details.nights === 1 ? t('nightSingular') : t('nightsShort')) + ')'"></div>
+                                            <div class="flex flex-wrap gap-1 mt-1">
+                                                <span x-show="deal.package_details.stars" class="text-[9px] px-1 rounded bg-zinc-800 text-amber-300" x-text="(deal.package_details.stars || '') + '★'"></span>
+                                                <span x-show="deal.package_details.review_score" class="text-[9px] px-1 rounded bg-zinc-800 text-zinc-200" x-text="'Score ' + deal.package_details.review_score"></span>
+                                                <span x-show="deal.package_details.distance_km !== null && deal.package_details.distance_km !== undefined" class="text-[9px] px-1 rounded bg-zinc-800 text-zinc-300" x-text="(deal.package_details.distance_km || 0).toFixed(1) + ' km ' + t('pkgCenter')"></span>
+                                                <span x-show="deal.package_details.breakfast" class="text-[9px] px-1 rounded bg-emerald-950 text-emerald-300" x-text="t('pkgBreakfast')"></span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+                            <template x-if="deal.deal_type !== 'package'">
+                                <p class="text-xs text-zinc-400 mb-2.5" x-text="deal.matrix_context"></p>
+                            </template>
 
                             <!-- Actions -->
                             <div class="pt-2 border-t border-zinc-800/60">
@@ -1062,80 +1348,70 @@
                                         <div class="flex flex-col gap-1.5">
                                             <a :href="deal.package_details.flight_link" target="_blank"
                                                class="w-full inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-bold text-blue-200 bg-blue-900/40 hover:bg-blue-800/60 rounded-lg border border-blue-700/50">
-                                                <span x-text="deal.package_details.is_round_trip ? (t('voloAndata') || 'ANDATA (0% OTA)') : t('voloBtn')">VOLO (0% OTA)</span>
+                                                <span x-text="deal.package_details.is_round_trip ? (t('voloAndata') || 'ANDATA') : t('voloBtn')">VOLO</span>
                                             </a>
                                             <template x-if="deal.package_details.return_flight_link">
                                                 <a :href="deal.package_details.return_flight_link" target="_blank"
                                                    class="w-full inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-bold text-indigo-200 bg-indigo-900/40 hover:bg-indigo-800/60 rounded-lg border border-indigo-700/50">
-                                                    <span x-text="t('voloRitorno') || 'RITORNO (0% OTA)'">RITORNO (0% OTA)</span>
+                                                    <span x-text="t('voloRitorno') || 'RITORNO'">RITORNO</span>
                                                 </a>
                                             </template>
                                         </div>
-                                        <div class="grid grid-cols-2 gap-1.5 pt-0.5">
-                                            <a :href="deal.package_details.hotel_link" target="_blank"
-                                               class="flex flex-col items-center justify-center py-1.5 px-1 text-xs font-bold text-emerald-200 bg-emerald-950/60 hover:bg-emerald-800/70 rounded-lg border border-emerald-700/60 leading-tight text-center">
-                                                <div class="flex items-center gap-1">
-                                                    <svg class="w-3 h-3 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-                                                    <span>Booking</span>
-                                                </div>
-                                                <span class="text-[8px] bg-emerald-800/80 px-1.5 py-0.5 rounded mt-0.5 font-sans whitespace-nowrap" x-text="query.adults >= 3 ? 'Verificato' : 'Top'"></span>
-                                            </a>
-                                            <a x-show="deal.airbnb_deep_link" :href="deal.airbnb_deep_link" target="_blank"
-                                               class="flex flex-col items-center justify-center py-1.5 px-1 text-xs font-bold text-rose-200 bg-rose-950/60 hover:bg-rose-800/70 rounded-lg border border-rose-700/60 leading-tight text-center"
-                                               :title="t('airbnbBenchmarkTitle')">
-                                                <div class="flex items-center gap-1">
-                                                    <svg class="w-3 h-3 text-rose-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-                                                    <span>Airbnb</span>
-                                                </div>
-                                                <span class="text-[8px] bg-rose-800/80 px-1.5 py-0.5 rounded mt-0.5 font-sans whitespace-nowrap" x-text="query.adults >= 3 ? 'Top 3+p' : 'Bench'"></span>
-                                            </a>
-                                        </div>
-                                        <div x-show="deal.required_vpn_country && deal.required_vpn_country !== 'IT'" class="text-[10px] text-indigo-400 font-medium mt-1 text-center">
-                                            <span x-text="t('activateVpn') + ' ' + deal.required_vpn_country"></span>
-                                        </div>
+                                        <a :href="deal.package_details.hotel_link" target="_blank"
+                                           class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg border leading-tight text-center"
+                                           :class="isAirbnbDeal(deal) ? 'text-rose-200 bg-rose-950/60 hover:bg-rose-800/70 border-rose-700/60' : 'text-emerald-200 bg-emerald-950/60 hover:bg-emerald-800/70 border-emerald-700/60'">
+                                            <template x-if="isAirbnbDeal(deal)">
+                                                <svg class="w-3.5 h-3.5 text-rose-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+                                            </template>
+                                            <template x-if="!isAirbnbDeal(deal)">
+                                                <svg class="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                                            </template>
+                                            <span><span x-text="getAccommodationProvider(deal)"></span> (<span class="font-mono" x-text="'€' + (deal.package_details.hotel_price ? deal.package_details.hotel_price.toFixed(0) : '')"></span>)</span>
+                                        </a>
+                                        <template x-if="getDealVpn(deal)">
+                                            <div class="text-[10px] text-indigo-300 font-semibold mt-1 text-center flex items-center justify-center gap-1">
+                                                <span x-text="getVpnInfo(getDealVpn(deal)).flag"></span>
+                                                <span x-text="t('activateVpn') + ' ' + getDealVpn(deal) + ' (' + getVpnInfo(getDealVpn(deal)).name + ')'"></span>
+                                            </div>
+                                        </template>
                                     </div>
                                 </template>
                                 <template x-if="deal.deal_type !== 'package'">
                                     <div class="flex flex-col gap-1.5">
                                         <template x-if="deal.deal_type === 'accommodation'">
-                                            <div class="grid grid-cols-2 gap-1.5">
-                                                <a :href="deal.deep_link" target="_blank"
-                                                   class="flex flex-col items-center justify-center py-1.5 px-1 text-xs font-bold text-emerald-200 bg-emerald-950/60 hover:bg-emerald-800/70 rounded-lg border border-emerald-700/60 leading-tight text-center">
-                                                    <div class="flex items-center gap-1">
-                                                        <svg class="w-3 h-3 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-                                                        <span>Booking</span>
-                                                    </div>
-                                                    <span class="text-[9px] bg-emerald-800/80 text-emerald-200 px-1.5 py-0.5 rounded mt-0.5 font-mono whitespace-nowrap">€<span x-text="deal.price_eur.toFixed(0)"></span></span>
-                                                </a>
-                                                <a x-show="deal.airbnb_deep_link" :href="deal.airbnb_deep_link" target="_blank"
-                                                   class="flex flex-col items-center justify-center py-1.5 px-1 text-xs font-bold text-rose-200 bg-rose-950/60 hover:bg-rose-800/70 rounded-lg border border-rose-700/60 leading-tight text-center"
-                                                   :title="t('airbnbBenchmarkTitle')">
-                                                    <div class="flex items-center gap-1">
-                                                        <svg class="w-3 h-3 text-rose-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-                                                        <span>Airbnb</span>
-                                                    </div>
-                                                    <span class="text-[8px] bg-rose-800/80 text-rose-200 px-1.5 py-0.5 rounded mt-0.5 font-sans whitespace-nowrap">Bench</span>
-                                                </a>
-                                            </div>
+                                            <a :href="deal.deep_link" target="_blank"
+                                               class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg border leading-tight text-center"
+                                               :class="isAirbnbDeal(deal) ? 'text-rose-200 bg-rose-950/60 hover:bg-rose-800/70 border-rose-700/60' : 'text-emerald-200 bg-emerald-950/60 hover:bg-emerald-800/70 border-emerald-700/60'">
+                                                <template x-if="isAirbnbDeal(deal)">
+                                                    <svg class="w-3.5 h-3.5 text-rose-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+                                                </template>
+                                                <template x-if="!isAirbnbDeal(deal)">
+                                                    <svg class="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                                                </template>
+                                                <span><span x-text="getAccommodationProvider(deal)"></span> (<span class="font-mono" x-text="'€' + deal.price_eur.toFixed(0)"></span>)</span>
+                                            </a>
                                         </template>
                                         <template x-if="deal.deal_type === 'flight'">
                                             <div class="flex flex-col gap-1.5">
                                                 <a :href="deal.deep_link" target="_blank"
                                                    class="w-full inline-flex items-center justify-center px-4 py-2 text-xs font-bold text-zinc-200 bg-zinc-800 hover:bg-zinc-700 rounded-lg border border-zinc-700"
-                                                   x-text="deal.trip_type === 'round_trip' ? (t('voloAndata') || 'ANDATA (0% OTA)') : t('acquireBtn')">
+                                                   x-text="deal.trip_type === 'round_trip' ? (t('voloAndata') || 'ANDATA') : t('acquireBtn')">
                                                     ACQUIRE
                                                 </a>
                                                 <template x-if="deal.trip_type === 'round_trip' && deal.return_deep_link">
                                                     <a :href="deal.return_deep_link" target="_blank"
                                                        class="w-full inline-flex items-center justify-center px-3 py-1.5 text-xs font-bold text-indigo-200 bg-indigo-900/40 hover:bg-indigo-800/60 rounded-lg border border-indigo-700/50">
-                                                        <span x-text="t('voloRitorno') || 'RITORNO (0% OTA)'">RITORNO (0% OTA)</span>
+                                                        <span x-text="t('voloRitorno') || 'RITORNO'">RITORNO</span>
                                                     </a>
                                                 </template>
                                             </div>
                                         </template>
-                                        <div x-show="deal.required_vpn_country && deal.required_vpn_country !== 'IT'" class="text-[10px] text-indigo-400 font-medium mt-1 text-center">
-                                            <span x-text="t('activateVpn') + ' ' + deal.required_vpn_country"></span>
-                                        </div>
+                                        <template x-if="getDealVpn(deal)">
+                                            <div class="text-[10px] text-indigo-300 font-semibold mt-1 text-center flex items-center justify-center gap-1">
+                                                <span x-text="getVpnInfo(getDealVpn(deal)).flag"></span>
+                                                <span x-text="t('activateVpn') + ' ' + getDealVpn(deal) + ' (' + getVpnInfo(getDealVpn(deal)).name + ')'"></span>
+                                            </div>
+                                        </template>
                                     </div>
                                 </template>
                             </div>
@@ -1163,24 +1439,49 @@
     </div>
 
     <script>
+        function formatLocalDate(d) {
+            if (!d || isNaN(d.getTime())) return '';
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+
+        function parseLocalDate(str) {
+            if (!str || typeof str !== 'string') return null;
+            const parts = str.trim().split('-');
+            if (parts.length !== 3) return null;
+            const y = parseInt(parts[0], 10);
+            const m = parseInt(parts[1], 10) - 1;
+            const d = parseInt(parts[2], 10);
+            const dt = new Date(y, m, d);
+            return isNaN(dt.getTime()) ? null : dt;
+        }
+
         function travelApp() {
             return {
+                _syncLock: false,
                 lang: localStorage.getItem('tf_lang') || 'it',
-                todayDate: new Date().toISOString().split('T')[0],
+                todayDate: formatLocalDate(new Date()),
                 quota: { used: 230, limit: 530, remaining: 300 },
                 selectedDateFilter: null,
                 filterTimeSlotOutbound: 'ALL',
                 filterTimeSlotReturn: 'ALL',
                 filterAirport: 'ALL',
                 showAdvancedFilters: false,
+                showCalendar: true,
+                calYear: new Date().getFullYear(),
+                calMonth: new Date().getMonth(),
+                calHoverDate: null,
                 query: {
                     mode: 'FLIGHT_ONLY',
                     trip_type: 'ONEWAY',
                     origin: '',
                     destination: '',
                     hotel_city: '',
-                    date_from: new Date().toISOString().split('T')[0],
+                    date_from: formatLocalDate(new Date()),
                     date_to: '',
+                    flexible_dates: false,
                     nights: 1,
                     max_nights: null,
                     adults: 1,
@@ -1215,10 +1516,284 @@
                     this.loadHistory();
                     this.loadQuota();
                     this.$watch('query.date_from', (val) => {
-                        if (this.query.date_to && this.query.date_to < val) {
+                        if (this._syncLock) return;
+                        if (val && this.query.date_to && this.query.date_to < val) {
                             this.query.date_to = val;
                         }
+                        this.syncNightsFromDates();
+                        if (val) {
+                            const dt = parseLocalDate(val);
+                            if (dt) {
+                                this.calYear = dt.getFullYear();
+                                this.calMonth = dt.getMonth();
+                            }
+                        }
                     });
+                    this.$watch('query.date_to', (val) => {
+                        if (this._syncLock) return;
+                        this.syncNightsFromDates();
+                    });
+                    // ARCHITETTURA: flusso unidirezionale date → notti. Il watcher inverso (notti → date) è stato
+                    // rimosso: in Date esatte le notti sono derivate, in Finestra flessibile le notti sono un parametro
+                    // indipendente e NON devono spostare la data di fine finestra.
+                },
+
+                setFlexible(on) {
+                    this._syncLock = true;
+                    this.query.flexible_dates = on;
+                    if (on) {
+                        // Finestra di default: 7 giorni di partenze possibili, durata = notti correnti.
+                        if (!this.query.date_to || this.query.date_to <= this.query.date_from) {
+                            const d = parseLocalDate(this.query.date_from || this.todayDate);
+                            d.setDate(d.getDate() + 7);
+                            this.query.date_to = formatLocalDate(d);
+                        }
+                        if (!this.query.max_nights) this.query.max_nights = this.query.nights;
+                        if (this.query.trip_type === 'ONEWAY' && this.query.mode === 'FLIGHT_ONLY') {
+                            this.query.trip_type = 'ROUND_TRIP';
+                        }
+                    } else {
+                        this.query.max_nights = null;
+                    }
+                    this.$nextTick(() => {
+                        this._syncLock = false;
+                        if (!on) this.syncNightsFromDates();
+                    });
+                },
+
+                get flexWindowDays() {
+                    const d1 = parseLocalDate(this.query.date_from);
+                    const d2 = parseLocalDate(this.query.date_to);
+                    if (!d1 || !d2) return 0;
+                    return Math.min(15, Math.round((d2 - d1) / 86400000) + 1);
+                },
+
+                get dateModeExplanation() {
+                    const it = this.lang !== 'en';
+                    if (!this.query.flexible_dates) {
+                        return it
+                            ? 'Cerco esattamente le date indicate: partenza e ritorno non vengono spostati.'
+                            : 'Searches exactly the selected dates: departure and return are never shifted.';
+                    }
+                    const n1 = this.query.nights || 1;
+                    const n2 = Math.max(n1, this.query.max_nights || n1);
+                    const dur = n1 === n2 ? `${n1}` : `${n1}–${n2}`;
+                    return it
+                        ? `Provo ogni giorno di partenza tra le due date (${this.flexWindowDays} giorni) con soggiorni di ${dur} notti, e ti mostro la combinazione più economica.`
+                        : `Tries every departure day between the two dates (${this.flexWindowDays} days) with ${dur}-night stays and surfaces the cheapest combination.`;
+                },
+
+                get flexSearchEstimate() {
+                    if (!this.query.flexible_dates || !this.flexWindowDays) return null;
+                    const n1 = this.query.nights || 1;
+                    const n2 = Math.max(n1, this.query.max_nights || n1);
+                    const combos = this.flexWindowDays * (n2 - n1 + 1);
+                    const origins = Math.max(1, (this.query.origin || '').split(',').filter(x => x.trim()).length);
+                    let perCombo = 0;
+                    if (this.query.mode !== 'ACCOMMODATION_ONLY') perCombo += this.query.trip_type === 'ROUND_TRIP' ? 2 : 1;
+                    if (this.query.mode !== 'FLIGHT_ONLY') perCombo += 1;
+                    const calls = combos * origins * perCombo;
+                    const it = this.lang !== 'en';
+                    return {
+                        calls,
+                        label: it
+                            ? `≈ ${combos} combinazioni, fino a ${calls} chiamate API (quota rimasta: ${this.quota.remaining}). La cache riduce il costo delle ripetizioni.`
+                            : `≈ ${combos} combinations, up to ${calls} API calls (quota left: ${this.quota.remaining}). Cache reduces repeat cost.`
+                    };
+                },
+
+                get calMonthLabel() {
+                    const d = new Date(this.calYear, this.calMonth, 1);
+                    const m = d.toLocaleDateString(this.lang === 'it' ? 'it-IT' : 'en-US', { month: 'long', year: 'numeric' });
+                    return m.charAt(0).toUpperCase() + m.slice(1);
+                },
+
+                calPrevMonth() {
+                    if (this.calMonth === 0) {
+                        this.calMonth = 11;
+                        this.calYear--;
+                    } else {
+                        this.calMonth--;
+                    }
+                },
+
+                calNextMonth() {
+                    if (this.calMonth === 11) {
+                        this.calMonth = 0;
+                        this.calYear++;
+                    } else {
+                        this.calMonth++;
+                    }
+                },
+
+                get calDays() {
+                    const year = this.calYear;
+                    const month = this.calMonth;
+                    const firstDayIndex = (new Date(year, month, 1).getDay() + 6) % 7;
+                    const totalDays = new Date(year, month + 1, 0).getDate();
+                    const days = [];
+
+                    for (let i = 0; i < firstDayIndex; i++) {
+                        days.push({ dayNumber: '', dateStr: '', empty: true });
+                    }
+
+                    for (let d = 1; d <= totalDays; d++) {
+                        const mm = String(month + 1).padStart(2, '0');
+                        const dd = String(d).padStart(2, '0');
+                        const dateStr = `${year}-${mm}-${dd}`;
+                        const isPast = dateStr < this.todayDate;
+                        const isToday = dateStr === this.todayDate;
+                        const isStart = dateStr === this.query.date_from;
+                        const isEnd = dateStr === this.query.date_to;
+                        const isInRange = Boolean(
+                            this.query.date_from && this.query.date_to &&
+                            dateStr > this.query.date_from && dateStr < this.query.date_to
+                        );
+                        const isHoverRange = Boolean(
+                            this.query.date_from && !this.query.date_to && this.calHoverDate &&
+                            dateStr > this.query.date_from && dateStr <= this.calHoverDate
+                        );
+
+                        days.push({
+                            dayNumber: d,
+                            dateStr,
+                            empty: false,
+                            isPast,
+                            isToday,
+                            isStart,
+                            isEnd,
+                            isInRange,
+                            isHoverRange
+                        });
+                    }
+                    return days;
+                },
+
+                selectCalDay(day) {
+                    if (day.empty || day.isPast) return;
+                    const dStr = day.dateStr;
+
+                    // Se non c'è ancora data di partenza, o se entrambe le date sono già valorizzate:
+                    // Iniziamo un nuovo ciclo impostando date_from
+                    if (!this.query.date_from || (this.query.date_from && this.query.date_to)) {
+                        this._syncLock = true;
+                        this.query.date_from = dStr;
+                        this.query.date_to = '';
+                        this.$nextTick(() => { this._syncLock = false; });
+                    } else {
+                        // Abbiamo già date_from impostata
+                        if (dStr > this.query.date_from) {
+                            this._syncLock = true;
+                            this.query.date_to = dStr;
+                            const d1 = parseLocalDate(this.query.date_from);
+                            const d2 = parseLocalDate(dStr);
+                            if (d1 && d2 && !this.query.flexible_dates) {
+                                const diff = Math.max(1, Math.round((d2.getTime() - d1.getTime()) / 86400000));
+                                this.query.nights = diff;
+                            }
+                            if (this.query.trip_type === 'ONEWAY') {
+                                this.query.trip_type = 'ROUND_TRIP';
+                            }
+                            this.$nextTick(() => { this._syncLock = false; });
+                        } else {
+                            // Se clicca un giorno precedente o uguale, resetta la partenza a quel giorno
+                            this._syncLock = true;
+                            this.query.date_from = dStr;
+                            this.query.date_to = '';
+                            this.$nextTick(() => { this._syncLock = false; });
+                        }
+                    }
+                },
+
+                clearReturnDate() {
+                    this._syncLock = true;
+                    this.query.date_to = '';
+                    this.query.trip_type = 'ONEWAY';
+                    this.$nextTick(() => { this._syncLock = false; });
+                },
+
+                applyQuickDuration(nights) {
+                    if (!this.query.date_from) {
+                        this.query.date_from = this.todayDate;
+                    }
+                    const d = parseLocalDate(this.query.date_from);
+                    if (d) {
+                        d.setDate(d.getDate() + nights);
+                        this._syncLock = true;
+                        this.query.date_to = formatLocalDate(d);
+                        this.query.nights = nights;
+                        if (this.query.trip_type === 'ONEWAY') {
+                            this.query.trip_type = 'ROUND_TRIP';
+                        }
+                        this.$nextTick(() => { this._syncLock = false; });
+                    }
+                },
+
+                syncNightsFromDates() {
+                    if (this._syncLock || this.query.flexible_dates) return;
+                    if (this.query.date_from && this.query.date_to) {
+                        const d1 = parseLocalDate(this.query.date_from);
+                        const d2 = parseLocalDate(this.query.date_to);
+                        if (d1 && d2) {
+                            const diff = Math.round((d2.getTime() - d1.getTime()) / 86400000);
+                            if (diff > 0) {
+                                this._syncLock = true;
+                                this.query.nights = diff;
+                                this.$nextTick(() => { this._syncLock = false; });
+                            }
+                        }
+                    }
+                },
+
+                syncDatesFromNights() {
+                    if (this._syncLock) return;
+                    if (this.query.date_from && this.query.nights > 0 && !this.query.flexible_dates) {
+                        const d = parseLocalDate(this.query.date_from);
+                        if (d) {
+                            d.setDate(d.getDate() + parseInt(this.query.nights, 10));
+                            this._syncLock = true;
+                            this.query.date_to = formatLocalDate(d);
+                            this.$nextTick(() => { this._syncLock = false; });
+                        }
+                    }
+                },
+
+                get dateTripSummary() {
+                    if (!this.query.date_from) return null;
+                    const fromName = this.getDayName(this.query.date_from);
+                    if (!this.query.date_to) {
+                        return {
+                            title: (this.lang === 'en' ? 'Outbound Selected' : 'Andata Selezionata') + ` (${fromName} ${this.query.date_from})`,
+                            sub: this.lang === 'en' ? 'Click return date on calendar' : 'Clicca la data di ritorno sul calendario',
+                            daysCount: 1,
+                            nightsCount: 0,
+                            isComplete: false
+                        };
+                    }
+                    const toName = this.getDayName(this.query.date_to);
+                    if (this.query.flexible_dates) {
+                        const n1 = this.query.nights || 1;
+                        const n2 = Math.max(n1, this.query.max_nights || n1);
+                        const it = this.lang !== 'en';
+                        return {
+                            title: it ? `Partenze possibili: ${this.flexWindowDays} giorni` : `Possible departures: ${this.flexWindowDays} days`,
+                            sub: `${fromName.slice(0,3)} ${this.query.date_from} → ${toName.slice(0,3)} ${this.query.date_to} • ${n1 === n2 ? n1 : n1 + '–' + n2} ${it ? 'notti' : 'nights'}`,
+                            daysCount: this.flexWindowDays,
+                            nightsCount: n1,
+                            isComplete: true
+                        };
+                    }
+                    const d1 = parseLocalDate(this.query.date_from);
+                    const d2 = parseLocalDate(this.query.date_to);
+                    const nights = (d1 && d2) ? Math.max(1, Math.round((d2.getTime() - d1.getTime()) / 86400000)) : 1;
+                    const days = nights + 1;
+                    return {
+                        title: `${days} ${this.lang === 'en' ? 'Days' : 'Giorni'} • ${nights} ${this.lang === 'en' ? (nights === 1 ? 'Night' : 'Nights') : (nights === 1 ? 'Notte' : 'Notti')}`,
+                        sub: `${fromName} ${this.query.date_from} ➔ ${toName} ${this.query.date_to}`,
+                        daysCount: days,
+                        nightsCount: nights,
+                        isComplete: true
+                    };
                 },
 
                 setLang(l) {
@@ -1229,8 +1804,8 @@
                 getDayName(dateStr) {
                     if (!dateStr) return '';
                     try {
-                        const dt = new Date(dateStr + 'T00:00:00');
-                        if (isNaN(dt.getTime())) return '';
+                        const dt = parseLocalDate(dateStr);
+                        if (!dt) return '';
                         const day = dt.toLocaleDateString(this.lang === 'it' ? 'it-IT' : 'en-US', { weekday: 'long' });
                         return day.charAt(0).toUpperCase() + day.slice(1);
                     } catch (e) {
@@ -1262,8 +1837,8 @@
                             timeEvening: 'Sera (18-24)',
                             exportCsv: 'Esporta CSV',
                             exportCsvTitle: 'Scarica i risultati attuali in formato CSV',
-                            voloAndata: 'ANDATA (0% OTA)',
-                            voloRitorno: 'RITORNO (0% OTA)',
+                            voloAndata: 'ANDATA',
+                            voloRitorno: 'RITORNO',
                             advancedOptions: 'Filtri Avanzati & Arbitraggio',
                             vpnOverrideHint: 'Default: AUTO (il motore assegna automaticamente la tariffa più conveniente. Modifica solo per forzare un Point of Sale specifico)',
                             vpnLabel: 'Mercato / VPN di Acquisto',
@@ -1303,10 +1878,39 @@
                             mainDest: 'Destinazione Principale',
                             metroHint: "I codici metro come MIL o LON interrogano tutti gli scali dell'area",
                             hotelCity: 'Città Alloggio',
-                            matrixTitle: 'Finestra Matrix',
-                            startDate: 'Data Inizio',
-                            fixedDate: 'o data fissa',
-                            endDate: 'Data Fine (Finestra Flessibile)',
+                            matrixTitle: 'Date & Calendario Soggiorno',
+                            startDate: 'Partenza / Inizio',
+                            fixedDate: 'Andata / Check-in',
+                            endDate: 'Ritorno / Fine',
+                            flexibleEndDate: 'Fine Finestra (Flessibile)',
+                            dateFlexibleLabel: 'Attiva Date Flessibili',
+                            dateFixedNote: 'Date fisse (nessuno spostamento)',
+                            dateModeLabel: 'Come uso le date?',
+                            dateModeFixed: 'Date esatte',
+                            dateModeFlex: 'Finestra flessibile',
+                            flexStartLabel: 'Prima partenza utile',
+                            flexEndLabel: 'Ultima partenza utile',
+                            calHintEnd: 'Ora clicca la data di ritorno',
+                            calHintOk: 'Date confermate',
+                            calHintFlexEnd: "Ora clicca l'ultimo giorno in cui potresti partire",
+                            calHintFlexOk: 'Finestra di partenza impostata',
+                            quickPick: 'Scelta rapida',
+                            nightsShort: 'notti',
+                            nightSingular: 'notte',
+                            oneWayShort: 'Solo andata',
+                            stayLength: 'Durata soggiorno',
+                            stayLengthFixedHint: 'Calcolata da partenza e ritorno. Per cambiarla modifica le date.',
+                            stayLengthFlexHint: 'Quante notti vuoi restare. Ogni valore nel range viene provato su ogni giorno di partenza.',
+                            minNights: 'Notti minime',
+                            maxNightsLabel: 'Notti massime',
+                            pkgFlight: 'Volo',
+                            pkgStay: 'Alloggio',
+                            pkgOutbound: 'Andata',
+                            pkgReturn: 'Ritorno',
+                            pkgCheckin: 'Check-in',
+                            pkgCheckout: 'Check-out',
+                            pkgBreakfast: 'Colazione',
+                            pkgCenter: 'dal centro',
                             optional: 'Opzionale',
                             activeWindow: 'Finestra attiva:',
                             permutedDays: 'giorni permutati',
@@ -1315,7 +1919,9 @@
                             nights: 'Notti',
                             rooms: 'Camere',
                             maxPrice: 'Max Volo (€)',
-                            maxPriceHotel: 'Max Hotel (€)',
+                            maxPriceHotel: 'Max Alloggio (€)',
+                maxPriceBundle: 'Max Volo + Alloggio (€)',
+                bundleBudgetHint: 'Budget totale pacchetto',
                             directFlights: 'Voli Diretti (Anti-Scali)',
                             antiTransits: 'Neutralizza transiti assurdi',
                             breakfastIncluded: 'Colazione Inclusa',
@@ -1359,12 +1965,12 @@
                             colDetails: 'Dettagli Tratta / Struttura',
                             colTiming: 'Timing / Soggiorno',
                             colPrice: 'Valore (EUR)',
-                            colAction: 'Acquisto (0% Markup)',
+                            colAction: 'Acquisto Diretto',
                             bestBadge: 'Absolute Best',
                             bestPkgBadge: 'Absolute Best Package',
-                            voloBtn: 'VOLO (0% OTA)',
+                            voloBtn: 'VOLO',
                             hotelBtn: 'HOTEL (BOOKING)',
-                            acquireBtn: 'ACQUIRE',
+                            acquireBtn: 'ACQUISTA',
                             emptyTitle: 'Nessun risultato trovato per questi parametri',
                             emptyDesc: 'Prova ad allentare i filtri (es. rimuovi vincolo di distanza o colazione) oppure seleziona una data diversa.',
                             emptyReset: 'Reimposta filtri ed esegui'
@@ -1388,8 +1994,8 @@
                             timeEvening: 'Evening (18-24)',
                             exportCsv: 'Export CSV',
                             exportCsvTitle: 'Download current results as CSV',
-                            voloAndata: 'OUTBOUND (0% OTA)',
-                            voloRitorno: 'RETURN (0% OTA)',
+                            voloAndata: 'OUTBOUND',
+                            voloRitorno: 'RETURN',
                             advancedOptions: 'Advanced Filters & Arbitrage',
                             vpnOverrideHint: 'Default: AUTO (engine automatically selects best market. Change only to force a specific Point of Sale)',
                             vpnLabel: 'Purchase Market / VPN',
@@ -1429,10 +2035,39 @@
                             mainDest: 'Main Destination',
                             metroHint: 'Metro codes like MIL or LON query all area airports',
                             hotelCity: 'Hotel City',
-                            matrixTitle: 'Matrix Window',
-                            startDate: 'Start Date',
-                            fixedDate: 'or fixed date',
-                            endDate: 'End Date (Flexible Window)',
+                            matrixTitle: 'Dates & Stay Calendar',
+                            startDate: 'Departure / Start',
+                            fixedDate: 'Outbound / Check-in',
+                            endDate: 'Return / End',
+                            flexibleEndDate: 'End Window (Flexible)',
+                            dateFlexibleLabel: 'Enable Flexible Dates',
+                            dateFixedNote: 'Fixed dates (no shifts)',
+                            dateModeLabel: 'How should dates be used?',
+                            dateModeFixed: 'Exact dates',
+                            dateModeFlex: 'Flexible window',
+                            flexStartLabel: 'Earliest departure',
+                            flexEndLabel: 'Latest departure',
+                            calHintEnd: 'Now click the return date',
+                            calHintOk: 'Dates confirmed',
+                            calHintFlexEnd: 'Now click the latest day you could depart',
+                            calHintFlexOk: 'Departure window set',
+                            quickPick: 'Quick pick',
+                            nightsShort: 'nights',
+                            nightSingular: 'night',
+                            oneWayShort: 'One-way',
+                            stayLength: 'Stay length',
+                            stayLengthFixedHint: 'Derived from departure and return. Change the dates to change it.',
+                            stayLengthFlexHint: 'How many nights to stay. Each value in the range is tried on every departure day.',
+                            minNights: 'Min nights',
+                            maxNightsLabel: 'Max nights',
+                            pkgFlight: 'Flight',
+                            pkgStay: 'Stay',
+                            pkgOutbound: 'Outbound',
+                            pkgReturn: 'Return',
+                            pkgCheckin: 'Check-in',
+                            pkgCheckout: 'Check-out',
+                            pkgBreakfast: 'Breakfast',
+                            pkgCenter: 'from center',
                             optional: 'Optional',
                             activeWindow: 'Active window:',
                             permutedDays: 'permuted days',
@@ -1441,7 +2076,9 @@
                             nights: 'Nights',
                             rooms: 'Rooms',
                             maxPrice: 'Max Flight (€)',
-                            maxPriceHotel: 'Max Hotel (€)',
+                            maxPriceHotel: 'Max Alloggio (€)',
+                maxPriceBundle: 'Max Volo + Alloggio (€)',
+                bundleBudgetHint: 'Budget totale pacchetto',
                             directFlights: 'Direct Flights Only (Anti-Stopover)',
                             antiTransits: 'Eliminates absurd layovers',
                             breakfastIncluded: 'Breakfast Included',
@@ -1488,9 +2125,9 @@
                             colAction: 'Purchase (0% Markup)',
                             bestBadge: 'Absolute Best',
                             bestPkgBadge: 'Absolute Best Package',
-                            voloBtn: 'FLIGHT (0% OTA)',
+                            voloBtn: 'FLIGHT',
                             hotelBtn: 'HOTEL (BOOKING)',
-                            acquireBtn: 'ACQUIRE',
+                            acquireBtn: 'ACQUISTA',
                             emptyTitle: 'No results found for these criteria',
                             emptyDesc: 'Try relaxing filters (e.g. remove distance or breakfast requirement) or select different dates.',
                             emptyReset: 'Reset filters & search'
@@ -1868,6 +2505,113 @@
                     return null;
                 },
 
+                cleanIata(code) {
+                    if (!code) return '';
+                    // Rimuove qualsiasi virgola o lista di aeroporti e restituisce il primo codice IATA di 3 caratteri
+                    const m = String(code).match(/[A-Za-z]{3}/);
+                    return m ? m[0].toUpperCase() : '';
+                },
+
+                getOutboundRoute(deal) {
+                    if (!deal) return '';
+                    const pkg = deal.package_details;
+                    let orig = deal.origin || (pkg && (pkg.origin || (pkg.flight && pkg.flight.origin) || (pkg.outbound && pkg.outbound.origin))) || '';
+                    let dest = deal.destination || (pkg && (pkg.destination || (pkg.flight && pkg.flight.destination) || (pkg.outbound && pkg.outbound.destination))) || '';
+                    
+                    let cOrig = this.cleanIata(orig);
+                    let cDest = this.cleanIata(dest);
+
+                    if (cOrig && cDest && cOrig !== cDest) return `${cOrig} ➔ ${cDest}`;
+
+                    // Se non presente direttamente, analizza il deep_link o context
+                    const text = `${deal.deep_link || ''} ${deal.matrix_context || ''} ${deal.id || ''}`;
+                    const m = text.match(/\b([A-Za-z]{3})\s*(?:->|➔|_|Iata=)\s*([A-Za-z]{3})\b/i);
+                    if (m && m[1].toUpperCase() !== m[2].toUpperCase()) {
+                        return `${m[1].toUpperCase()} ➔ ${m[2].toUpperCase()}`;
+                    }
+
+                    if (this.query.origin && this.query.destination) {
+                        cOrig = this.cleanIata(this.query.origin);
+                        cDest = this.cleanIata(this.query.destination);
+                        if (cOrig && cDest && cOrig !== cDest) return `${cOrig} ➔ ${cDest}`;
+                    }
+                    return '';
+                },
+
+                getReturnRoute(deal) {
+                    if (!deal) return '';
+                    const pkg = deal.package_details;
+                    let rOrig = deal.return_origin || (pkg && (pkg.return_origin || (pkg.return && pkg.return.origin))) || '';
+                    let rDest = deal.return_destination || (pkg && (pkg.return_destination || (pkg.return && pkg.return.destination))) || '';
+                    
+                    let cOrig = this.cleanIata(rOrig);
+                    let cDest = this.cleanIata(rDest);
+                    if (cOrig && cDest && cOrig !== cDest) return `${cOrig} ➔ ${cDest}`;
+
+                    if (deal.trip_type === 'round_trip' || (pkg && pkg.is_round_trip)) {
+                        const out = this.getOutboundRoute(deal);
+                        if (out && out.includes('➔')) {
+                            const parts = out.split('➔').map(s => s.trim());
+                            if (parts.length === 2 && parts[0] && parts[1]) {
+                                return `${parts[1]} ➔ ${parts[0]}`;
+                            }
+                        }
+                    }
+                    return '';
+                },
+
+                getVpnInfo(countryCode) {
+                    if (!countryCode) return { name: '', flag: '🌐' };
+                    const code = countryCode.toUpperCase();
+                    const map = {
+                        'BE': { name: 'Belgio', flag: '🇧🇪' },
+                        'IT': { name: 'Italia', flag: '🇮🇹' },
+                        'US': { name: 'USA', flag: '🇺🇸' },
+                        'GB': { name: 'Regno Unito', flag: '🇬🇧' },
+                        'ES': { name: 'Spagna', flag: '🇪🇸' },
+                        'PL': { name: 'Polonia', flag: '🇵🇱' },
+                        'DE': { name: 'Germania', flag: '🇩🇪' },
+                        'FR': { name: 'Francia', flag: '🇫🇷' },
+                        'TR': { name: 'Turchia', flag: '🇹🇷' },
+                        'PT': { name: 'Portogallo', flag: '🇵🇹' },
+                        'NL': { name: 'Paesi Bassi', flag: '🇳🇱' },
+                        'AT': { name: 'Austria', flag: '🇦🇹' },
+                        'CH': { name: 'Svizzera', flag: '🇨🇭' },
+                        'IE': { name: 'Irlanda', flag: '🇮🇪' },
+                        'GR': { name: 'Grecia', flag: '🇬🇷' },
+                        'RO': { name: 'Romania', flag: '🇷🇴' }
+                    };
+                    return map[code] || { name: code, flag: '🌐' };
+                },
+
+                getDealVpn(deal, type = 'all') {
+                    if (!deal) return null;
+                    const pkg = deal.package_details;
+                    if (type === 'flight') {
+                        const v = (pkg && pkg.flight_vpn) || deal.required_vpn_country;
+                        return v && v !== 'IT' ? v : null;
+                    }
+                    if (type === 'hotel') {
+                        const v = (pkg && pkg.hotel_vpn) || deal.required_vpn_country;
+                        return v && v !== 'IT' ? v : null;
+                    }
+                    const v = deal.required_vpn_country || (pkg && (pkg.vpn_country || pkg.flight_vpn || pkg.hotel_vpn));
+                    return v && v !== 'IT' ? v : null;
+                },
+
+                isAirbnbDeal(deal) {
+                    if (!deal) return false;
+                    if (deal.deal_type === 'package') {
+                        const prov = (deal.package_details && (deal.package_details.accommodation_provider || deal.package_details.hotel_provider)) || '';
+                        return prov.toLowerCase().includes('airbnb');
+                    }
+                    return (deal.provider || '').toLowerCase().includes('airbnb');
+                },
+
+                getAccommodationProvider(deal) {
+                    return this.isAirbnbDeal(deal) ? 'Airbnb' : 'Booking';
+                },
+
                 exportCSV() {
                     const list = this.filteredResults;
                     if (!list || list.length === 0) return;
@@ -1904,6 +2648,7 @@
                         hotel_city: '',
                         date_from: this.todayDate,
                         date_to: '',
+                        flexible_dates: false,
                         nights: 1,
                         max_nights: null,
                         adults: 1,
@@ -1963,12 +2708,22 @@
                     
                     try {
                         const payload = {...this.query};
-                        if (!payload.date_to) delete payload.date_to;
+                        // ARCHITETTURA: Sanitizzazione difensiva del payload prima dell'invio API.
+                        // Nei voli solo andata date_to non deve esistere per evitare espansioni incoerenti.
+                        if (payload.mode === 'FLIGHT_ONLY' && payload.trip_type === 'ONEWAY') {
+                            delete payload.date_to;
+                        } else if (!payload.date_to) {
+                            delete payload.date_to;
+                        }
+                        if (!payload.flexible_dates) {
+                            delete payload.max_nights;
+                        } else if (payload.max_nights === null || payload.max_nights === '') {
+                            delete payload.max_nights;
+                        }
                         if (!payload.hotel_city) delete payload.hotel_city;
                         if (!payload.min_stars) delete payload.min_stars;
                         if (!payload.max_price_eur) delete payload.max_price_eur;
                         if (!payload.max_price_hotel_eur) delete payload.max_price_hotel_eur;
-                        if (payload.max_nights === null || payload.max_nights === '') delete payload.max_nights;
                         if (!payload.max_distance_km) delete payload.max_distance_km;
                         else payload.max_distance_km = parseFloat(payload.max_distance_km);
                         if (!payload.bed_type) delete payload.bed_type;

@@ -21,21 +21,37 @@ def expand_atomic_queries(query: SearchQuery) -> list[SearchQuery]:
         
     hotel_cities = [x.strip() for x in query.hotel_city.split(",") if x.strip()] if query.hotel_city else [None]
     
-    # Costruzione Finestra Temporale (supporta fino a 30 giorni)
+    # ARCHITETTURA: Distinzione deterministica tra date fisse (Andata/Ritorno o Check-in/Check-out) e finestra flessibile.
+    # TRADE-OFF: Se flexible_dates=False, date_to definisce esattamente la data di ritorno/checkout (nights = delta giorni)
+    # ed evita l'esplosione esponenziale delle chiamate API non richieste dall'utente.
+    if query.mode == "FLIGHT_ONLY" and getattr(query, "trip_type", "ONEWAY") == "ONEWAY":
+        query.date_to = None
+
     dates = []
-    if query.date_to:
+    if getattr(query, "flexible_dates", False) and query.date_to:
         start_dt = datetime.strptime(query.date_from, "%Y-%m-%d")
         end_dt = datetime.strptime(query.date_to, "%Y-%m-%d")
-        if (end_dt - start_dt).days > 30:
-            end_dt = start_dt + timedelta(days=30)
+        # PERFORMANCE: Limita la finestra flessibile a massimo 14 giorni per proteggere il budget quota RapidAPI
+        if (end_dt - start_dt).days > 14:
+            end_dt = start_dt + timedelta(days=14)
         curr = start_dt
         while curr <= end_dt:
             dates.append(curr.strftime("%Y-%m-%d"))
             curr += timedelta(days=1)
+        nights_list = list(range(query.nights, (query.max_nights or query.nights) + 1))
     else:
         dates = [x.strip() for x in query.date_from.split(",") if x.strip()]
-    
-    nights_list = list(range(query.nights, (query.max_nights or query.nights) + 1))
+        if query.date_to and not getattr(query, "flexible_dates", False):
+            try:
+                d_from = datetime.strptime(query.date_from, "%Y-%m-%d")
+                d_to = datetime.strptime(query.date_to, "%Y-%m-%d")
+                delta_days = (d_to - d_from).days
+                if delta_days > 0:
+                    query.nights = delta_days
+                    query.max_nights = delta_days
+            except Exception:
+                pass
+        nights_list = list(range(query.nights, (query.max_nights or query.nights) + 1))
 
     atomic_queries = []
     for o, d, hc, dt, n in itertools.product(origins, destinations, hotel_cities, dates, nights_list):
@@ -96,9 +112,13 @@ def pair_round_trip_flights(
                 required_vpn_country=out.required_vpn_country,
                 flight_number=f"Andata: {out.flight_number or 'Volo'}",
                 departure_time=out.departure_time,
+                origin=out.origin,
+                destination=out.destination,
                 deep_link=out.deep_link,
                 return_flight_number=f"Ritorno: {ret.flight_number or 'Volo'}",
                 return_departure_time=ret.departure_time,
+                return_origin=ret.origin,
+                return_destination=ret.destination,
                 return_deep_link=ret.deep_link,
                 return_sub_provider=ret_carrier,
                 package_details={
@@ -106,6 +126,10 @@ def pair_round_trip_flights(
                     "return": ret.model_dump(),
                     "outbound_price": out.price_eur,
                     "return_price": ret.price_eur,
+                    "origin": out.origin,
+                    "destination": out.destination,
+                    "return_origin": ret.origin,
+                    "return_destination": ret.destination,
                     "outbound_link": out.deep_link,
                     "return_link": ret.deep_link,
                     "total_price": tot_price,
@@ -115,6 +139,7 @@ def pair_round_trip_flights(
 
     combined_rt.sort(key=lambda x: x.price_eur)
     return combined_rt
+
 
 def extract_deal_nights(deal: TravelDeal, fallback: int = 1) -> int:
     if deal.package_details and "nights" in deal.package_details:
@@ -157,41 +182,67 @@ def generate_combined_packages(deals: list[TravelDeal], query: SearchQuery) -> l
                 if fl.trip_type == "round_trip" and fl_nights != ht_nights:
                     continue
 
-                if query.max_price_hotel_eur and ht.price_eur > query.max_price_hotel_eur:
-                    continue
-
                 pkg_nights = ht_nights if fl.trip_type == "round_trip" else ht_nights
                 tot_price = round(fl.price_eur + ht.price_eur, 2)
 
-                pkg_id = f"PKG_{dt}_{pkg_nights}N_{fl.id}_{ht.id}"
-                f_ctx = fl.matrix_context.split(" | ")[-1] if " | " in (fl.matrix_context or "") else (fl.flight_number or "Flight")
-                h_name = ht.accommodation_name or "Hotel"
+                # ARCHITETTURA: In modalità COMBINED, max_price_eur rappresenta il budget complessivo
+                # unico del pacchetto (Volo + Alloggio), evitando separazioni arbitrarie che penalizzano
+                # combinazioni vantaggiose (es. volo ultra-economico con hotel di qualità).
+                if query.max_price_eur and tot_price > query.max_price_eur:
+                    continue
 
-                tag_rt = " (A/R)" if fl.trip_type == "round_trip" else " (One-Way)"
-                pkg_ctx = f"{dt} ({pkg_nights}N){tag_rt} | {f_ctx} + {h_name}"
-                if ht.distance_to_center_km is not None:
-                    pkg_ctx += f" • {ht.distance_to_center_km:.1f}km center"
+                if query.max_price_hotel_eur and ht.price_eur > query.max_price_hotel_eur:
+                    continue
+
+                pkg_id = f"PKG_{dt}_{pkg_nights}N_{fl.id}_{ht.id}"
+                h_name = ht.accommodation_name or "Struttura Selezionata"
+                fl_carrier = fl.sub_provider or "Volo"
+                fl_type_tag = "A/R" if fl.trip_type == "round_trip" else "Solo Andata"
+
+                dt_start = dt
+                try:
+                    dt_end = (datetime.strptime(dt, "%Y-%m-%d") + timedelta(days=pkg_nights)).strftime("%Y-%m-%d")
+                except Exception:
+                    dt_end = dt
+
+                meta_chips = []
                 if ht.stars:
-                    pkg_ctx += f" • {ht.stars:g}★"
+                    meta_chips.append(f"{ht.stars:g}★")
+                if ht.review_score:
+                    meta_chips.append(f"Score {ht.review_score}")
+                if ht.distance_to_center_km is not None:
+                    meta_chips.append(f"{ht.distance_to_center_km:.1f}km centro")
                 if ht.has_breakfast:
-                    pkg_ctx += " • Breakfast"
+                    meta_chips.append("Colazione inclusa")
+
+                meta_str = f" • {' • '.join(meta_chips)}" if meta_chips else ""
+                # ARCHITETTURA: Standardizzazione formato durata come ({pkg_nights}N) per garantire piena
+                # compatibilità con le regex di data/duration shift e asserzioni di test, mantenendo la pulizia semantica.
+                pkg_ctx = f"Soggiorno {dt_start} ➔ {dt_end} ({pkg_nights}N) • Volo {fl_carrier} ({fl_type_tag}) + {h_name}{meta_str}"
+
+                fl_ret_orig = fl.return_origin or (fl.destination if fl.trip_type == "round_trip" else None)
+                fl_ret_dest = fl.return_destination or (fl.origin if fl.trip_type == "round_trip" else None)
 
                 package_deals.append(TravelDeal(
                     id=pkg_id,
                     provider="Combined Smart Package",
-                    sub_provider=f"{fl.sub_provider or 'Flight'} + {h_name}",
+                    sub_provider=f"{fl_carrier} + {h_name}",
                     deal_type="package",
                     trip_type=fl.trip_type,
                     matrix_context=pkg_ctx,
                     price_eur=tot_price,
-                    required_vpn_country=fl.required_vpn_country,
+                    required_vpn_country=fl.required_vpn_country or ht.required_vpn_country,
                     flight_number=fl.flight_number,
                     departure_time=fl.departure_time,
+                    origin=fl.origin,
+                    destination=fl.destination,
                     accommodation_name=h_name,
                     deep_link=fl.deep_link,
                     airbnb_deep_link=ht.airbnb_deep_link,
                     return_flight_number=fl.return_flight_number,
                     return_departure_time=fl.return_departure_time,
+                    return_origin=fl_ret_orig,
+                    return_destination=fl_ret_dest,
                     return_deep_link=fl.return_deep_link,
                     return_sub_provider=fl.return_sub_provider,
                     distance_to_center_km=ht.distance_to_center_km,
@@ -206,12 +257,34 @@ def generate_combined_packages(deals: list[TravelDeal], query: SearchQuery) -> l
                         "flight_link": fl.deep_link,
                         "return_flight_link": fl.return_deep_link,
                         "hotel_link": ht.deep_link,
+                        "hotel_provider": ht.provider or "Booking.com Hotels",
+                        "accommodation_provider": "Airbnb" if "Airbnb" in (ht.provider or "") else "Booking",
                         "airbnb_link": ht.airbnb_deep_link,
                         "total_price": tot_price,
                         "nights": pkg_nights,
-                        "is_round_trip": fl.trip_type == "round_trip"
+                        "checkin": dt_start,
+                        "checkout": dt_end,
+                        "is_round_trip": fl.trip_type == "round_trip",
+                        "carrier": fl_carrier,
+                        "hotel_name": h_name,
+                        "origin": fl.origin,
+                        "destination": fl.destination,
+                        "return_origin": fl_ret_orig,
+                        "return_destination": fl_ret_dest,
+                        "stars": ht.stars,
+                        "review_score": ht.review_score,
+                        "distance_km": ht.distance_to_center_km,
+                        "breakfast": ht.has_breakfast,
+                        "outbound_flight": fl.flight_number,
+                        "return_flight": fl.return_flight_number,
+                        "outbound_time": fl.departure_time,
+                        "return_time": fl.return_departure_time,
+                        "flight_vpn": fl.required_vpn_country,
+                        "hotel_vpn": ht.required_vpn_country,
+                        "vpn_country": fl.required_vpn_country or ht.required_vpn_country
                     }
                 ))
+
 
     package_deals.sort(key=lambda p: p.price_eur)
     return package_deals

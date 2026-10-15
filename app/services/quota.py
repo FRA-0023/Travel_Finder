@@ -1,8 +1,10 @@
 from datetime import datetime
 import os
 
-MONTHLY_LIMIT = 530
-INITIAL_BASELINE = 230
+# ARCHITETTURA: Quota budget tracciata mensilmente su Redis con chiave calendar-month.
+# TRADE-OFF: Default baseline a 0 (o da env) per riflettere il consumo effettivo e permettere il reset a inizio mese.
+MONTHLY_LIMIT = int(os.getenv("RAPIDAPI_MONTHLY_LIMIT", "530"))
+INITIAL_BASELINE = int(os.getenv("RAPIDAPI_INITIAL_BASELINE", "0"))
 
 def get_current_month_key() -> str:
     now = datetime.now()
