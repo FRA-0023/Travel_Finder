@@ -100,28 +100,19 @@ def build_direct_airline_link(
     air_low = str(airline or "").lower()
     fn_low = str(flight_number or "").lower()
     pos = POS_CONFIG.get(vpn_country.upper(), POS_CONFIG["IT"])
-    
-    # Rilevamento Gruppo Ryanair (inclusi Malta Air e Buzz con codici FR, AL, RR)
+
+    # Direct carrier deep-links avoid OTA markups and preserve the active POS market/currency;
+    # low-cost booking engines reject generic metro codes (MIL, ROM), so those map to carrier hubs or fall back to Google Flights.
     is_ryanair = "ryanair" in air_low or "malta air" in air_low or "buzz" in air_low or fn_low.startswith("fr") or fn_low.startswith("al")
-    # Rilevamento Gruppo EasyJet (EZY, U2, EJU)
     is_easyjet = "easyjet" in air_low or fn_low.startswith("u2") or fn_low.startswith("ezy")
-    # Rilevamento Gruppo Wizz Air (W6, W4, W9)
     is_wizz = "wizz" in air_low or fn_low.startswith("w6") or fn_low.startswith("w4")
-    # Rilevamento Emirates (EK)
     is_emirates = "emirates" in air_low or fn_low.startswith("ek")
-    # Rilevamento American Airlines (AA)
     is_aa = "american" in air_low or fn_low.startswith("aa")
-    # Rilevamento Finnair (AY)
     is_finnair = "finnair" in air_low or fn_low.startswith("ay")
-    # Rilevamento ITA Airways (AZ)
     is_ita = "ita airways" in air_low or "alitalia" in air_low or fn_low.startswith("az")
-    # Rilevamento TAP Portugal (TP)
     is_tap = "tap" in air_low or fn_low.startswith("tp")
-    # Rilevamento British Airways (BA)
     is_ba = "british" in air_low or fn_low.startswith("ba")
-    # Rilevamento Iberia (IB)
     is_iberia = "iberia" in air_low or fn_low.startswith("ib")
-    # Rilevamento Air Serbia (JU)
     is_ju = "serbia" in air_low or fn_low.startswith("ju")
 
     if is_ryanair:
@@ -234,8 +225,7 @@ class FlightAdapter:
         http_session: AsyncSession | None = None,
     ) -> list[TravelDeal]:
         raw_vpn = getattr(query, "vpn_country", "AUTO") or "AUTO"
-        
-        # Estrai il primo codice IATA pulito a 3 lettere sia per origine che per destinazione
+
         orig_tokens = [o.replace(".AIRPORT", "").replace(".CITY", "").strip().upper() for o in origin.split(",") if o.strip()]
         dest_tokens = [d.replace(".AIRPORT", "").replace(".CITY", "").strip().upper() for d in destination.split(",") if d.strip()]
         o_clean = orig_tokens[0][:3] if orig_tokens else "BGY"
@@ -248,7 +238,7 @@ class FlightAdapter:
             if dest_country != "IT":
                 active_pos = dest_country
             elif orig_country == "IT" and dest_country == "IT":
-                # Tratta domestica italiana: arbitraggio POS su Spagna (tasse/commissioni carrier ridotte)
+                # Domestic Italian routes default to Spanish POS to avoid local carrier surcharges.
                 active_pos = "ES"
             else:
                 active_pos = "ES"
@@ -279,10 +269,8 @@ class FlightAdapter:
         is_direct_requested = getattr(query, "direct_flights_only", True)
         leg_cache_key = f"flight_leg:v2:{from_code}:{to_code}:{date_from}:A{query.adults}:D{1 if is_direct_requested else 0}:VPN{active_vpn}"
 
-        # ARCHITETTURA: Granular leg caching su Redis per singola tratta IATA, data e configurazione POS.
-        # TRADE-OFF: Un volo da A a B in data X è identico a prescindere dal ritorno o dalla durata del soggiorno.
-        # Il caching atomico della tratta neutralizza le chiamate API duplicate nelle ricerche a doppia fascia
-        # (es. 6 andate + 6 ritorni = 12 chiamate API invece di 72).
+        # Cache each one-way leg independently by route, date, passengers, direct flag, and POS
+        # so dual-range searches reuse legs across combinations (e.g., 6 outbound + 6 return = 12 API calls instead of 72).
         if redis_client:
             try:
                 cached_leg = redis_client.get(leg_cache_key)
@@ -305,9 +293,8 @@ class FlightAdapter:
             async with _use_or_create_session(http_session) as session:
                 url = f"https://{settings.rapidapi_booking_host}/v1/flights/search"
 
-                # Se l'utente richiede 'Voli Diretti (Anti-Scali)', ordiniamo con BEST (che privilegia i diretti)
-                # per evitare che Booking API esaurisca i risultati con voli a 1-2 scali.
-                # Se l'utente accetta anche scali, ordiniamo con CHEAPEST per estrarre la tariffa minima assoluta.
+                # Booking's CHEAPEST sort fills the first page with 1-2 stop itineraries and crowds out nonstop options;
+                # use BEST when direct flights are requested so nonstop fares surface first.
                 order_by_val = "BEST" if is_direct_requested else "CHEAPEST"
 
                 pos_info = POS_CONFIG.get(active_vpn, POS_CONFIG["IT"])
@@ -406,7 +393,7 @@ class FlightAdapter:
                     except Exception as ex:
                         print(f"Error parsing flight offer: {ex}")
 
-                # PERFORMANCE: Salva le tratte atomiche in Redis con TTL 24H per abbattere la latenza di ri-abbinamento
+                # Persist atomic legs for 24h to cut latency and API quota consumption across re-paired searches.
                 if redis_client and deals:
                     try:
                         serialized = json.dumps([d.model_dump() for d in deals])
@@ -417,7 +404,7 @@ class FlightAdapter:
 
                 return deals
         except Exception as e:
-            # PERFORMANCE: Log dettagliato per diagnosticare parametri non conformi a Booking Flights (es. 400 Bad Request)
+            # Capture up to 250 chars of the error body to diagnose 400 validation rejections from Booking Flights.
             resp = getattr(e, 'response', None)
             detail = f" | Body: {resp.text[:250]}" if resp is not None and hasattr(resp, 'text') else ""
             print(f"Booking Flights API Error: {e}{detail}")

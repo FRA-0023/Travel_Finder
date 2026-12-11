@@ -2,8 +2,7 @@ import json
 import math
 from curl_cffi.requests import AsyncSession
 
-# ARCHITETTURA: Tabella statica a zero overhead per i centri urbani degli hub IATA principali.
-# Fornisce coordinate di riferimento immediate (piazza centrale / stazione centrale) azzerando chiamate di rete.
+# Static city-center coordinates eliminate geocoding network calls and quota usage for major IATA hubs.
 KNOWN_CITY_CENTERS: dict[str, tuple[float, float]] = {
     # Benelux
     "amsterdam": (52.3731, 4.8926),      # Dam Square
@@ -92,10 +91,7 @@ def calculate_urban_distance_km(
     lon2: float,
     circuity_factor: float = 1.15
 ) -> float:
-    # ARCHITETTURA: Calcolo ortodromico sferico con formula dell'emisenoverso (Haversine).
-    # STATISTICA: Applicazione del coefficiente empirico di circuità viaria (+15%, fattore 1.15)
-    # per riflettere i cambi di direzione e percorsi reali pedonali o stradali urbani.
-    # PERFORMANCE: Esecuzione analitica pura in CPU a latenza inferiore a un microsecondo.
+    """Compute Haversine distance scaled by a 1.15 urban circuity factor to approximate street routes."""
     radius_earth_km = 6371.0
     phi1 = math.radians(lat1)
     phi2 = math.radians(lat2)
@@ -115,24 +111,18 @@ async def resolve_city_center_coordinates(
     headers: dict | None = None,
     host: str | None = None
 ) -> tuple[float | None, float | None]:
-    # ARCHITETTURA: Risoluzione gerarchica a 4 livelli per coordinate del centro urbano:
-    # Livello 1: Lookup statico O(1) in KNOWN_CITY_CENTERS (zero latenza, zero chiamate).
-    # Livello 2: Cache persistente Redis su chiave travel:location_cache:{city}.
-    # Livello 3: Coordinate fornite da Booking API (/v1/hotels/locations).
-    # Livello 4: Fallback resiliente OpenStreetMap Nominatim con cache di 60 giorni.
+    """Resolve city center coordinates via a 4-tier fallback chain (static hubs -> Redis -> Booking API -> OSM Nominatim) to minimize paid geocoding."""
     if not search_target:
         return None, None
 
     clean_target = search_target.strip().lower()
 
-    # Livello 1: Lookup statico immediato
     if clean_target in KNOWN_CITY_CENTERS:
         return KNOWN_CITY_CENTERS[clean_target]
     for k, coords in KNOWN_CITY_CENTERS.items():
         if k in clean_target or clean_target in k:
             return coords
 
-    # Livello 2: Cache Redis
     redis_key = f"travel:location_cache:{clean_target}"
     if redis_client:
         try:
@@ -147,7 +137,6 @@ async def resolve_city_center_coordinates(
         except Exception as e:
             print(f"Redis coordinates cache read error: {e}")
 
-    # Livello 3: Booking API live (se session e host sono passati)
     if session and headers and host:
         try:
             dest_id, dest_type = await resolve_booking_location(search_target, session, headers, host, redis_client)
@@ -163,7 +152,6 @@ async def resolve_city_center_coordinates(
         except Exception as e:
             print(f"Booking coordinates resolution error: {e}")
 
-    # Livello 4: Fallback pubblico OpenStreetMap Nominatim (gratuito, zero chiavi API)
     try:
         nom_url = "https://nominatim.openstreetmap.org/search"
         nom_params = {"q": search_target, "format": "json", "limit": "1"}
@@ -196,7 +184,6 @@ async def resolve_city_center_coordinates(
 
     return None, None
 
-# Persistent location resolution with Redis cache (TTL: 60 days)
 async def resolve_booking_location(
     search_target: str,
     session: AsyncSession,
@@ -210,7 +197,6 @@ async def resolve_booking_location(
     clean_target = search_target.strip().lower()
     redis_key = f"travel:location_cache:{clean_target}"
 
-    # Check Redis cache first
     if redis_client:
         try:
             cached = redis_client.get(redis_key)
@@ -221,7 +207,6 @@ async def resolve_booking_location(
         except Exception as e:
             print(f"Redis location cache read error: {e}")
 
-    # Not cached: query RapidAPI Booking locations
     loc_url = f"https://{host}/v1/hotels/locations"
     loc_params = {"name": search_target, "locale": "en-gb"}
     
@@ -239,7 +224,7 @@ async def resolve_booking_location(
         latitude = loc_data[0].get("latitude")
         longitude = loc_data[0].get("longitude")
 
-        # Save to Redis with 60 days TTL, compreso di coordinate se fornite dall'API
+        # 60-day TTL avoids repeated paid /locations lookups since destination IDs and coordinates rarely change.
         try:
             cache_payload = {"dest_id": dest_id, "dest_type": dest_type}
             if latitude is not None and longitude is not None:
@@ -253,7 +238,6 @@ async def resolve_booking_location(
         except Exception as e:
             print(f"Redis location cache save error: {e}")
 
-        # Also increment quota count for the live location lookup
         from app.services.quota import increment_quota
         increment_quota(redis_client, 1)
 

@@ -90,7 +90,7 @@ def resolve_accommodation_vpn(target: str, raw_vpn: str = "AUTO") -> str:
     if c and c != "IT":
         return c
     elif c == "IT":
-        # Soggiorno in Italia: consiglia US per sbloccare promozioni internazionali o sconti booking esteri
+        # Domestic Italian stays fall back to US POS to surface international promotional rates.
         return "US"
     return "US"
 
@@ -116,7 +116,6 @@ class AccommodationAdapter:
 
         try:
             async with _use_or_create_session(http_session) as session:
-                # Step 1: Resolve Location with Redis persistent cache
                 dest_id, dest_type = await resolve_booking_location(
                     search_target,
                     session,
@@ -128,7 +127,6 @@ class AccommodationAdapter:
                 if not dest_id:
                     return []
 
-                # Step 2: Build dynamic filter categories
                 cat_filters = []
                 if query.min_stars:
                     cat_filters.extend([f"class::{s}" for s in range(query.min_stars, 6)])
@@ -290,30 +288,14 @@ class AccommodationAdapter:
         redis_client=None,
         http_session: AsyncSession | None = None,
     ) -> list[TravelDeal]:
-        """
-        # ARCHITETTURA: Estrazione deterministica e diretta degli alloggi Airbnb reali tramite scraping
-        # HTTP client-side con impersonazione TLS Chrome (curl_cffi AsyncSession).
-        # Bypassa le barriere anti-bot estraendo l'albero di stato SSR hydration
-        # (<script id="data-deferred-state-0">) garantendo parità semantica completa verso Booking.
-        #
-        # PERFORMANCE: Cache Redis persistente (TTL 24h = 86400s) a livello di chiave di ricerca:
-        # airbnb:cache:v2:{città}:{checkin}:{checkout}:{adulti}:{camere}.
-        #
-        # TRADE-OFF: L'inferenza delle coordinate geografiche da SSR Airbnb può essere approssimata,
-        # ma i dati critici di acquisto (prezzo totale in EUR, titolo alloggio, rating normalizzato /10,
-        # e deep link diretto alla room) sono garantiti al 100%.
-        #
-        # STATISTICA: Normalizzazione del punteggio recensioni Airbnb da scala 5.0 a scala decimale 10.0
-        # (r * 2.0) per permettere l'arbitraggio di valore e ranking comparabile cross-provider contro Booking.
-        """
+        """Scrape Airbnb SSR hydration JSON via TLS Chrome impersonation to avoid RapidAPI quota usage,
+        cache results in Redis for 24h, and scale 5-point ratings to 10-point parity with Booking.com."""
         clean_dest = (query.destination or "").strip().upper()
         search_target = query.hotel_city if query.hotel_city else IATA_TO_CITY.get(clean_dest, query.destination)
         if not search_target:
             return []
 
-        # ARCHITETTURA: Rispetto deterministico dei vincoli alberghieri restrittivi.
-        # Se l'utente richiede esplicitamente la colazione inclusa o stelle alberghiere minime,
-        # gli appartamenti Airbnb vengono esclusi per garantire aderenza rigorosa ai filtri.
+        # Airbnb listings lack standardized hotel star ratings and included breakfast, so strict hotel filters exclude them.
         if query.breakfast_included:
             return []
 
@@ -332,7 +314,6 @@ class AccommodationAdapter:
         rooms = max(1, query.rooms or 1)
         cache_key = f"airbnb:cache:v2:{search_target.lower().strip()}:{checkin}:{checkout}:{adults}:{rooms}"
 
-        # 1. Verifica Cache Redis
         if redis_client:
             try:
                 cached_data = redis_client.get(cache_key)
@@ -348,7 +329,6 @@ class AccommodationAdapter:
             except Exception as e:
                 print(f"Redis Airbnb cache read error: {e}")
 
-        # 2. Scrape live con curl_cffi AsyncSession
         deals = []
         center_lat, center_lng = await resolve_city_center_coordinates(
             search_target,
@@ -372,7 +352,6 @@ class AccommodationAdapter:
                     print(f"Airbnb scraper returned HTTP {resp.status_code}")
                     return []
 
-                # Parsing SSR Hydration Script
                 match = re.search(r'<script\b[^>]*id=["\']data-deferred-state-0["\'][^>]*>(.*?)</script>', resp.text, re.DOTALL)
                 if not match:
                     match = re.search(r'<script\b[^>]*>(.*?niobeClientData.*?)</script>', resp.text, re.DOTALL)
@@ -382,7 +361,6 @@ class AccommodationAdapter:
                 raw_json = json.loads(match.group(1))
                 client_data = raw_json.get("niobeClientData", [])
 
-                # Navigazione deterministica dell'albero SSR
                 search_results = []
                 for entry in client_data:
                     if isinstance(entry, list) and len(entry) > 1 and isinstance(entry[1], dict):
@@ -395,7 +373,7 @@ class AccommodationAdapter:
                                 if search_results:
                                     break
 
-                # Fallback ricorsivo se Airbnb muta i livelli intermedi
+                # Fallback walk handles intermediate wrapper key shifts in Airbnb SSR payloads.
                 if not search_results:
                     def find_results_recursive(obj):
                         if isinstance(obj, dict):
@@ -420,7 +398,7 @@ class AccommodationAdapter:
                     primary = disp_price.get("primaryLine") or {}
                     p_str = primary.get("price") or ""
 
-                    # Se il prezzo non è in primaryLine, cerca in explanationData
+                    # Discounted or multi-night listings sometimes omit primaryLine.price and expose totals only in explanationData.
                     if not p_str and "explanationData" in disp_price:
                         exp = disp_price.get("explanationData") or {}
                         for group in exp.get("priceDetails", []):
@@ -432,14 +410,13 @@ class AccommodationAdapter:
                     if not raw_id or not p_str:
                         continue
 
-                    # Decodifica ID stanza da Base64 (DemandStayListing:123456)
+                    # Listing IDs arrive Base64-encoded as "DemandStayListing:<room_id>".
                     try:
                         decoded = base64.b64decode(raw_id).decode("utf-8", errors="ignore")
                         room_id = decoded.split(":")[-1]
                     except Exception:
                         room_id = raw_id
 
-                    # Estrazione e pulizia del prezzo numerico
                     p_digits = re.sub(r"[^\d,\.]", "", p_str).replace(".", "").replace(",", ".")
                     try:
                         price = float(p_digits)
@@ -449,13 +426,11 @@ class AccommodationAdapter:
                     if price <= 0:
                         continue
 
-                    # Filtro budget
                     hotel_budget = query.max_price_hotel_eur if query.max_price_hotel_eur is not None else (query.max_price_eur if query.mode == "ACCOMMODATION_ONLY" else None)
                     if hotel_budget and price > hotel_budget:
                         continue
 
-                    # ARCHITETTURA: Estrazione coordinate native dell'annuncio e calcolo distanza sferica.
-                    # STATISTICA: Integrazione del circuity factor (+15%) per stimare la distanza stradale effettiva.
+                    # Scale Haversine distance by a 1.15 urban circuity factor so radius checks approximate street travel.
                     dsl_loc = (item.get("demandStayListing") or {}).get("location") or {}
                     coord = dsl_loc.get("coordinate") or {}
                     item_lat = coord.get("latitude")
@@ -475,14 +450,11 @@ class AccommodationAdapter:
                         except Exception:
                             dist_km = None
 
-                    # ARCHITETTURA: Filtraggio deterministico per raggio chilometrico massimo dal centro urbano.
-                    # Se l'utente specifica max_distance_km, gli annunci oltre soglia o privi di coordinate
-                    # vengono esclusi per eliminare falsi positivi periferici.
+                    # Drop listings lacking coordinates when max_distance_km is active to eliminate suburban false positives.
                     if query.max_distance_km is not None:
                         if dist_km is None or dist_km > query.max_distance_km:
                             continue
 
-                    # Estrazione nome / titolo
                     name = ""
                     name_loc = item.get("nameLocalized")
                     if isinstance(name_loc, dict):
@@ -490,7 +462,7 @@ class AccommodationAdapter:
                     if not name:
                         name = item.get("title") or f"Airbnb in {search_target}"
 
-                    # Normalizzazione rating a scala decimale (1.0 - 10.0)
+                    # Scale 5-point Airbnb scores to 10-point parity with Booking.com.
                     rating_str = item.get("avgRatingLocalized") or ""
                     r_score = None
                     if rating_str:
@@ -502,7 +474,6 @@ class AccommodationAdapter:
                             except Exception:
                                 pass
 
-                    # Dettagli camere e letti
                     deep_link = f"https://www.airbnb.it/rooms/{room_id}?check_in={checkin}&check_out={checkout}&adults={adults}"
                     
                     ctx_base = f"{checkin} to {checkout} | {search_target.capitalize()} ({query.nights}N) • Airbnb"
@@ -533,7 +504,6 @@ class AccommodationAdapter:
                     if len(deals) >= 15:
                         break
 
-            # 3. Salvataggio in Redis per 24 ore
             if deals and redis_client:
                 try:
                     serialized = json.dumps([d.model_dump() for d in deals])

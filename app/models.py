@@ -16,7 +16,6 @@ class SearchQuery(BaseModel):
     nights: int = Field(default=1, ge=1)
     max_nights: Optional[int] = Field(default=None, ge=1)
     adults: int = Field(default=1, ge=1)
-    # Filtri Hotel
     min_stars: Optional[int] = None
     max_price_eur: Optional[float] = None
     max_price_hotel_eur: Optional[float] = None
@@ -31,9 +30,7 @@ class SearchQuery(BaseModel):
 
     @model_validator(mode="after")
     def validate_dates(self):
-        # ARCHITETTURA: Validazione deterministica delle date fisse e delle doppie fasce (intervalli andata e ritorno).
-        # TRADE-OFF: Consentire date_from_end e date_to_end opzionali mantiene piena retrocompatibilità
-        # con le ricerche a data singola proteggendo il backend da sequenze cronologiche incoerenti.
+        # Optional date_from_end/date_to_end keep single-date queries backward compatible while rejecting inverted bounds.
         d_from = None
         if self.date_from:
             try:
@@ -49,7 +46,6 @@ class SearchQuery(BaseModel):
             if d_from and d_from_end < d_from:
                 raise ValueError("date_from_end cannot be earlier than date_from")
         
-        # Validate date_to format and relationship with date_from
         d_to = None
         if self.date_to:
             try:
@@ -68,11 +64,10 @@ class SearchQuery(BaseModel):
             if d_to and d_to_end < d_to:
                 raise ValueError("date_to_end cannot be earlier than date_to")
 
-        # Validate max_nights
         if self.max_nights is not None:
             if self.max_nights < self.nights:
                 self.max_nights = self.nights
-            # PERFORMANCE: Limita l'escursione di durata a massimo 15 notti per proteggere le combinazioni
+            # Cap single-range night sweeps to +5 nights so combinatorial matrix expansion stays within RapidAPI quota.
             if not self.date_to_end and (self.max_nights - self.nights > 5):
                 self.max_nights = self.nights + 5
 
@@ -96,10 +91,8 @@ class TravelDeal(BaseModel):
     has_breakfast: Optional[bool] = None
     review_score: Optional[float] = None
     package_details: Optional[dict] = None
-    # Tratta aerea (Origine e Destinazione IATA)
     origin: Optional[str] = None
     destination: Optional[str] = None
-    # Return flight fields for Round-Trip
     return_flight_number: Optional[str] = None
     return_departure_time: Optional[str] = None
     return_deep_link: Optional[str] = None

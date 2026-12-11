@@ -21,9 +21,7 @@ def expand_atomic_queries(query: SearchQuery) -> list[SearchQuery]:
         
     hotel_cities = [x.strip() for x in query.hotel_city.split(",") if x.strip()] if query.hotel_city else [None]
     
-    # ARCHITETTURA: Distinzione deterministica tra date fisse (Andata/Ritorno o Check-in/Check-out) e finestra flessibile.
-    # TRADE-OFF: Se flexible_dates=False, date_to definisce esattamente la data di ritorno/checkout (nights = delta giorni)
-    # ed evita l'esplosione esponenziale delle chiamate API non richieste dall'utente.
+    # With flexible_dates=False, date_to fixes the exact return/checkout boundary (nights = delta) to avoid unrequested API sweeps.
     effective_date_to = query.date_to
     if query.mode == "FLIGHT_ONLY" and getattr(query, "trip_type", "ONEWAY") == "ONEWAY":
         effective_date_to = None
@@ -31,13 +29,12 @@ def expand_atomic_queries(query: SearchQuery) -> list[SearchQuery]:
     is_dual_range = bool(query.date_from_end or query.date_to_end)
 
     if is_dual_range:
-        # ARCHITETTURA: Modalità Doppia Fascia (Fascia Andata + Fascia Ritorno).
-        # Genera unicamente combinazioni (data_andata, data_ritorno) con date reali desiderate dall'utente,
-        # azzerando lo spreco di chiamate API per notti non gradite (es. ritorno il 15 quando si voleva tra 20 e 25).
+        # Dual-range mode pairs only outbound and return dates inside the user's explicit windows,
+        # avoiding wasted API calls on intermediate stay lengths.
         start_out = datetime.strptime(query.date_from.strip(), "%Y-%m-%d")
         if query.date_from_end and query.date_from_end.strip() != query.date_from.strip():
             end_out = datetime.strptime(query.date_from_end.strip(), "%Y-%m-%d")
-            # PERFORMANCE: Limita l'escursione di ciascuna fascia a massimo 14 giorni per proteggere la quota RapidAPI
+            # Cap each range to 14 days so combinatorial expansion stays within RapidAPI quota.
             if (end_out - start_out).days > 14:
                 end_out = start_out + timedelta(days=14)
         else:
@@ -84,7 +81,7 @@ def expand_atomic_queries(query: SearchQuery) -> list[SearchQuery]:
                             continue
                     date_combos.append((dt_out, n, dt_ret))
 
-        # PERFORMANCE: Quota Guard per prevenire sovraccarico quota API nel caso di fasce molto ampie
+        # Cap dual-range combinations at 30, prioritizing stays closest to the mean duration to preserve coverage within quota.
         if len(date_combos) > 30:
             avg_n = sum(c[1] for c in date_combos) / len(date_combos)
             date_combos.sort(key=lambda c: abs(c[1] - avg_n))
@@ -106,14 +103,13 @@ def expand_atomic_queries(query: SearchQuery) -> list[SearchQuery]:
             atomic_queries.append(q)
         return atomic_queries
 
-    # Modalità Legacy (Data fissa o Finestra flessibile singola pre-esistente)
     dates = []
     effective_nights = query.nights
     effective_max_nights = query.max_nights
     if getattr(query, "flexible_dates", False) and effective_date_to:
         start_dt = datetime.strptime(query.date_from, "%Y-%m-%d")
         end_dt = datetime.strptime(effective_date_to, "%Y-%m-%d")
-        # PERFORMANCE: Limita la finestra flessibile a massimo 14 giorni per proteggere il budget quota RapidAPI
+        # Cap legacy flexible windows to 14 days to protect the monthly RapidAPI budget.
         if (end_dt - start_dt).days > 14:
             end_dt = start_dt + timedelta(days=14)
         curr = start_dt
@@ -169,9 +165,8 @@ def pair_round_trip_flights(
         except Exception:
             continue
 
-        # ARCHITETTURA: Iterazione dinamica sulle date di ritorno disponibili.
-        # TRADE-OFF: Invece di richiedere una durata fissa rigida per tutte le combinazioni,
-        # consente di abbinare andate e ritorni di qualsiasi fascia garantendo coerenza temporale (r_dt > out_dt).
+        # Dynamic pairing matches any outbound/return pair where return > outbound within duration bounds,
+        # decoupling round-trip pricing from a single fixed stay length.
         for r_date_str, matching_returns in returns_by_date.items():
             try:
                 r_dt = datetime.strptime(r_date_str, "%Y-%m-%d")
@@ -281,16 +276,14 @@ def generate_combined_packages(deals: list[TravelDeal], query: SearchQuery) -> l
             for ht in date_hotels:
                 ht_nights = extract_deal_nights(ht, fallback=query.nights)
                 
-                # Se il volo è A/R, verificare che la durata del volo coincida con quella dell'hotel
+                # Round-trip flight durations must match hotel nights so flight dates align with check-in and check-out.
                 if fl.trip_type == "round_trip" and fl_nights != ht_nights:
                     continue
 
                 pkg_nights = ht_nights if fl.trip_type == "round_trip" else ht_nights
                 tot_price = round(fl.price_eur + ht.price_eur, 2)
 
-                # ARCHITETTURA: In modalità COMBINED, max_price_eur rappresenta il budget complessivo
-                # unico del pacchetto (Volo + Alloggio), evitando separazioni arbitrarie che penalizzano
-                # combinazioni vantaggiose (es. volo ultra-economico con hotel di qualità).
+                # In COMBINED mode, max_price_eur caps total bundle cost so cheap flights can offset higher-tier hotels.
                 if query.max_price_eur and tot_price > query.max_price_eur:
                     continue
 
@@ -319,8 +312,7 @@ def generate_combined_packages(deals: list[TravelDeal], query: SearchQuery) -> l
                     meta_chips.append("Colazione inclusa")
 
                 meta_str = f" • {' • '.join(meta_chips)}" if meta_chips else ""
-                # ARCHITETTURA: Standardizzazione formato durata come ({pkg_nights}N) per garantire piena
-                # compatibilità con le regex di data/duration shift e asserzioni di test, mantenendo la pulizia semantica.
+                # Preserve the ({pkg_nights}N) token required by extract_deal_nights and downstream UI/test parsers.
                 pkg_ctx = f"Soggiorno {dt_start} ➔ {dt_end} ({pkg_nights}N) • Volo {fl_carrier} ({fl_type_tag}) + {h_name}{meta_str}"
 
                 fl_ret_orig = fl.return_origin or (fl.destination if fl.trip_type == "round_trip" else None)

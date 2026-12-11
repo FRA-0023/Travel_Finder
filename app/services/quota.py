@@ -1,8 +1,8 @@
 from datetime import datetime
 import os
 
-# ARCHITETTURA: Quota budget tracciata mensilmente su Redis con chiave calendar-month.
-# TRADE-OFF: Default baseline a 0 (o da env) per riflettere il consumo effettivo e permettere il reset a inizio mese.
+# Keyed by calendar month so usage resets automatically at month rollover without cron jobs;
+# baseline allows aligning mid-month deployments with the RapidAPI billing counter.
 MONTHLY_LIMIT = int(os.getenv("RAPIDAPI_MONTHLY_LIMIT", "530"))
 INITIAL_BASELINE = int(os.getenv("RAPIDAPI_INITIAL_BASELINE", "0"))
 

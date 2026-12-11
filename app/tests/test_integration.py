@@ -695,8 +695,7 @@ def test_arbitrage_combined_packages_airbnb_vs_booking():
     assert second_pkg.package_details["hotel_link"] == "https://booking.com/hotel101"
 
 def test_dual_range_expansion_and_pairing():
-    # ARCHITETTURA: Verifica che la modalità doppia fascia generi SOLO le combinazioni
-    # nell'intervallo di andata (10-12) e ritorno (20-22), azzerando le date indesiderate.
+    # Dual-range mode must emit only combinations inside the explicit outbound (10-12) and return (20-22) windows.
     from app.services.matrix import expand_atomic_queries, pair_round_trip_flights
     query = SearchQuery(
         mode="FLIGHT_ONLY",
@@ -791,8 +790,6 @@ def test_dual_range_validation_errors():
     run_async(_test())
 
 def test_jinja2_template_rendering_and_assets():
-    # ARCHITETTURA: Verifica che la composizione dei template parziali Jinja2
-    # e gli asset statici modulari (CSS/JS) rispondano con status 200 OK
     async def _test():
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
             res = await client.get("/")

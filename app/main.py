@@ -32,10 +32,9 @@ async def lifespan(fastapi_app: FastAPI):
 
 app = FastAPI(title="Travel Finder API - Production", version="2.0.0", lifespan=lifespan)
 
-# ARCHITETTURA: Inizializzazione motore Jinja2 per composizione di template parziali server-side
 templates = Jinja2Templates(directory="app/templates")
 
-# ARCHITETTURA: Middleware anti-caching per evitare che i browser memorizzino HTML/JS obsoleti
+# Disable browser caching on UI routes so template and static asset edits apply immediately.
 @app.middleware("http")
 async def add_no_cache_header(request: Request, call_next):
     response = await call_next(request)
@@ -45,7 +44,6 @@ async def add_no_cache_header(request: Request, call_next):
         response.headers["Expires"] = "0"
     return response
 
-# Mount degli asset statici (JS modulari, CSS tokens, favicon)
 app.mount("/static", StaticFiles(directory="app/static"), name="static_assets")
 
 
@@ -66,7 +64,7 @@ async def root_index(request: Request):
         },
     )
 
-# Connessione Redis resiliente con socket_connect_timeout esplicito per evitare attese lunghe a freddo su Windows
+# Docker Redis persists state with AOF; short timeouts and DummyRedis fallback keep the API runnable offline, on Windows without Redis, and in tests.
 redis_host = os.getenv('REDIS_HOST', 'localhost')
 redis_port = int(os.getenv('REDIS_PORT', 6379))
 redis_client = None
@@ -141,7 +139,7 @@ async def search(query: SearchQuery, save_history: bool = True, force_live: bool
     all_deals = []
     queries_to_fetch = []
 
-    # 1. Verifica granulare della cache Redis v7 per singola permutazione
+    # Include every filter and VPN POS in the v7 cache key so partial parameter changes never serve stale fares.
     for atomic_q in atomic_queries:
         d_flag = 1 if getattr(atomic_q, "direct_flights_only", True) else 0
         tt_flag = getattr(atomic_q, "trip_type", "ONEWAY")
@@ -173,7 +171,7 @@ async def search(query: SearchQuery, save_history: bool = True, force_live: bool
 
     cached_flag = len(queries_to_fetch) == 0
 
-    # 1.1 Quota Hard-Stop: blocca esecuzioni live se la quota mensile è esaurita
+    # Hard-stop live RapidAPI calls with HTTP 429 once monthly quota is exhausted while keeping cached queries available.
     if queries_to_fetch:
         quota_info = get_quota_status(redis_client)
         if quota_info.get("remaining", 0) <= 0:
@@ -184,7 +182,7 @@ async def search(query: SearchQuery, save_history: bool = True, force_live: bool
                 detail=f"Quota mensile RapidAPI esaurita ({used_calls}/{limit_calls} chiamate). Le ricerche da cache rimangono disponibili."
             )
 
-    # 2. Esecuzione concorrente con semaforo (max 2 richieste parallele) per bilanciare latenza e rate limit RapidAPI
+    # Cap concurrency at 2 in-flight requests to avoid triggering RapidAPI burst throttling across matrix sweeps.
     shared_http_session = getattr(app.state, "http_session", None)
     sem = asyncio.Semaphore(2)
 
@@ -244,9 +242,8 @@ async def search(query: SearchQuery, save_history: bool = True, force_live: bool
         for deals_chunk in batch_results:
             all_deals.extend(deals_chunk)
 
-    # 3. Deduplicazione Intelligente: Anti-Codeshare per voli e unicità hotel
-    # Se due voli hanno medesima tratta, data e orario di decollo (es. Finnair e American Airlines),
-    # si tratta dello stesso aereo fisico in alleanza: manteniamo solo la tariffa più economica!
+    # Flights sharing route, date, and departure/return times represent one physical aircraft sold under alliance codeshares;
+    # keep only the lowest fare while surfacing partner airlines in sub_provider.
     codeshare_flights = {}
     codeshare_partners = {}
     other_deals = []
@@ -283,17 +280,15 @@ async def search(query: SearchQuery, save_history: bool = True, force_live: bool
         if key not in unique_deals:
             unique_deals[key] = d
 
-    # 4. Ordina i risultati per prezzo crescente
     sorted_atomic = sorted(unique_deals.values(), key=lambda x: x.price_eur)
 
-    # 5. Se modalità COMBINED, calcola i pacchetti ottimali Volo + Alloggio
+    # Split the 300-item response cap evenly in COMBINED mode so single-leg deals cannot crowd out packages.
     if query.mode == "COMBINED":
         packages = generate_combined_packages(list(unique_deals.values()), query)
         final_deals = [p.model_dump() for p in packages[:150]] + [d.model_dump() for d in sorted_atomic[:150]]
     else:
         final_deals = [deal.model_dump() for deal in sorted_atomic[:300]]
 
-    # 6. Salva la query nella cronologia Redis (con deduplicazione atomica)
     if save_history:
         record_search_history(redis_client, query, final_deals)
 
