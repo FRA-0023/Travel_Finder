@@ -1,8 +1,12 @@
-
 redis_data/
 *.pyc
 __pycache__/
+.pytest_cache/
 .env
 .env.*
 !.env.example
+.agents/
+context.md
+project.md
+avvia_Travel_Finder.vbs
 launcher.log

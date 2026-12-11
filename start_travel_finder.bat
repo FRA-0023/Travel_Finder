@@ -14,7 +14,7 @@ docker info >nul 2>&1
 if not errorlevel 1 goto DOCKER_READY
 
 echo Demone Docker non attivo. Avvio automatico di Docker Desktop in corso...
-set "DOCKER_DIR=C:\Program Files\Docker\Docker"
+set "DOCKER_DIR=%ProgramFiles%\Docker\Docker"
 set "DOCKER_BIN=%DOCKER_DIR%\Docker Desktop.exe"
 if not exist "%DOCKER_BIN%" (
     echo [ERRORE] Eseguibile di Docker Desktop non trovato in: %DOCKER_BIN%
@@ -88,8 +88,8 @@ REM # ARCHITETTURA: Rilevazione deterministica di Google Chrome per aprire esatt
 REM # Se Google Chrome e presente nei percorsi standard, viene lanciato direttamente con la URL di destinazione.
 REM # Se assente, viene eseguito il fallback sul browser predefinito di sistema tramite Start-Process.
 set "CHROME_BIN="
-if exist "C:\Program Files\Google\Chrome\Application\chrome.exe" set "CHROME_BIN=C:\Program Files\Google\Chrome\Application\chrome.exe"
-if not defined CHROME_BIN if exist "C:\Program Files (x86)\Google\Chrome\Application\chrome.exe" set "CHROME_BIN=C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"
+if exist "%ProgramFiles%\Google\Chrome\Application\chrome.exe" set "CHROME_BIN=%ProgramFiles%\Google\Chrome\Application\chrome.exe"
+if not defined CHROME_BIN if exist "%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe" set "CHROME_BIN=%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe"
 if not defined CHROME_BIN if exist "%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe" set "CHROME_BIN=%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe"
 
 if defined CHROME_BIN (
