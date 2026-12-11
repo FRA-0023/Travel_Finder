@@ -7,46 +7,89 @@
 [![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=github-actions)](https://github.com/FRA-0023/Travel_Finder/actions)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Deterministic multi-date flight and accommodation search engine built with FastAPI, Redis AOF, and Docker, featuring direct carrier deep-links and RapidAPI quota guards.
+**Deterministic multi-date travel arbitrage engine built with FastAPI, Redis AOF, and Docker.** Evaluates flexible flight and stay calendars, reduces API calls from `O(N * M)` round-trips to `O(N + M)` one-way legs, enriches results with zero-quota Airbnb SSR listings, and routes checkout directly to airlines and properties at 0% intermediary markup.
 
-## Architecture Overview
+![Travel Finder Dashboard](docs/dashboard_preview.png)
 
-Travel Finder evaluates flexible travel windows across flights and accommodations, combines outbound/return legs and stays into ranked packages, and generates direct checkout URLs for airlines, Booking.com, and Airbnb.
+---
 
-```text
-Client UI (Jinja2 + Alpine.js + Tailwind CSS)
-  │  GET /  (templates: app/templates/index.html + components/)
-  ▼
-FastAPI Gateway (app/main.py, app/models.py)
-  ├──► Matrix Engine (app/services/matrix.py)
-  │      ├── Atomic date & dual-range permutation (capped at 14-day span, 30 combos)
-  │      ├── Round-trip pairing & combined flight+accommodation packages
-  │      └── Codeshare deduplication by route, date, and departure time
-  ├──► Adapters
-  │      ├── FlightAdapter (app/adapters/flights.py): Booking.com RapidAPI + carrier deep-links
-  │      └── AccommodationAdapter (app/adapters/accommodations.py): Booking.com API + Airbnb SSR
-  └──► Redis AOF State Store (fallback: in-memory DummyRedis)
-         ├── Search & flight-leg cache (24h TTL)
-         ├── Location & city-center cache (60-day TTL + static hub lookup + Nominatim fallback)
-         ├── Monthly RapidAPI quota counter (app/services/quota.py, default 530 req/month)
-         └── Deduplicated search history (app/services/history.py, max 50 items)
+## Why This Exists
+
+Commercial metasearch sites enforce single-date queries, route direct trips through multi-stop layovers when sorting by cheapest price, and charge checkout markups. Travel Finder solves those constraints directly:
+
+* **Combinatorial Calendar Arbitrage:** Sweeps dual outbound/return date windows (capped at 14 days and 30 combinations) and ranks both individual legs and `COMBINED` flight + accommodation packages.
+* **`O(N + M)` Leg Caching:** Caches outbound and return one-way legs independently in Redis (`24h` TTL) before local pairing, cutting a 6x6 matrix from 36 round-trip lookups to 12 leg calls.
+* **Zero-Quota Airbnb Enrichment:** Parses Airbnb SSR hydration JSON (`data-deferred-state-0`) over `curl_cffi` Chrome TLS impersonation alongside Booking.com RapidAPI hotels, automatically excluding Airbnb when strict hotel filters (`min_stars`, `breakfast_included`) are set.
+* **Hard Quota Circuit Breaker:** Tracks monthly RapidAPI usage in Redis (`RAPIDAPI_MONTHLY_LIMIT`, default `530`) and halts uncached upstream calls with **HTTP 429** before overage charges occur, keeping cached searches operational.
+* **Direct Carrier & POS Routing:** Maps metropolitan IATA codes (`MIL`, `ROM`, `LON`, `PAR`) to low-cost hubs (`BGY`, `MXP`, `STN`, `LGW`), strips codeshare duplicates to the lowest fare, and builds market-localized checkout links (`POS_CONFIG`).
+
+---
+
+## Architecture Flow
+
+```mermaid
+flowchart LR
+    UI["Jinja2 + Alpine.js UI (GET /)"] -->|"POST /api/v1/search/"| API["FastAPI Gateway (app/main.py)"]
+    API --> MAT["Matrix Engine (app/services/matrix.py)"]
+    MAT -->|"Cache Check (v7)"| RED[("Redis AOF / DummyRedis")]
+    MAT -->|"Quota Guard (HTTP 429)"| QTA["Quota Tracker (app/services/quota.py)"]
+    QTA -->|"Semaphore = 2"| FLT["FlightAdapter (Booking API + Carrier Links)"]
+    QTA -->|"Parallel Fetch"| ACC["AccommodationAdapter (Booking API + Airbnb SSR)"]
+    ACC --> LOC["Locations & Haversine 1.15x (app/services/locations.py)"]
+    FLT -->|"24h Leg Cache"| RED
+    ACC -->|"24h Stay Cache"| RED
 ```
 
-### Key Modules
+For cache key schemas, combinatorial capping rules, geocoding fallbacks, and carrier deep-link builders, see [ARCHITECTURE.md](ARCHITECTURE.md).
 
-- **API Gateway ([app/main.py](app/main.py)):** Serves the Jinja2 dashboard on `GET /` (with a 307 redirect from `/ui`), runs up to 2 concurrent upstream fetches via `asyncio.Semaphore(2)`, deduplicates codeshare flights, and exposes `/api/v1/search/`, `/api/v1/quota/`, and `/api/v1/history/`.
-- **Validation Contracts ([app/models.py](app/models.py)):** Pydantic models (`SearchQuery`, `TravelDeal`) enforcing ISO date ordering, dual-range validation, and separate flight/hotel price caps (`max_price_eur`, `max_price_hotel_eur`).
-- **Matrix & Pairing Engine ([app/services/matrix.py](app/services/matrix.py)):** Expands single dates, flexible windows, or dual outbound/return date ranges into atomic queries, pairs outbound and return legs, and builds `COMBINED` packages.
-- **Flight Adapter ([app/adapters/flights.py](app/adapters/flights.py)):** Queries Booking.com RapidAPI flight endpoints, sanitizes metropolitan IATA codes (such as `MIL`, `ROM`, `LON`, `PAR`), applies point-of-sale parameters (`POS_CONFIG`), and builds direct carrier links (Ryanair, EasyJet, Wizz Air, Emirates, American Airlines, Finnair, and Google Flights fallback).
-- **Accommodation Adapter ([app/adapters/accommodations.py](app/adapters/accommodations.py)):** Queries Booking.com hotel endpoints with star, distance, breakfast, bed-type, and facility filters, and fetches Airbnb listings via `curl_cffi` TLS impersonation (`AsyncSession(impersonate="chrome110")`) at zero RapidAPI quota cost.
-- **Location & Urban Distance ([app/services/locations.py](app/services/locations.py)):** Resolves `dest_id` and city-center coordinates across a static hub table, Redis cache (60-day TTL), Booking.com Locations API, and OpenStreetMap Nominatim fallback, computing urban distance via Haversine with a 1.15 circuity factor.
-- **Quota & History ([app/services/quota.py](app/services/quota.py), [app/services/history.py](app/services/history.py)):** Tracks monthly RapidAPI usage in Redis (blocking live upstream calls with HTTP 429 once exhausted while keeping cached searches active) and stores canonical colon-delimited search signatures for history replay.
-- **Web Dashboard ([app/templates/index.html](app/templates/index.html), [app/static/](app/static/)):** Modular Jinja2 templates with Alpine.js state management, Tailwind CSS styling, IT/EN internationalization, search history drawer, and quick filters.
-- **Windows Launchers ([avvia_Travel_Finder.vbs](avvia_Travel_Finder.vbs), [start_travel_finder.bat](start_travel_finder.bat)):** Starts Docker Desktop if needed, launches `docker compose up -d`, polls `http://localhost:8000/api/v1/quota/`, and opens `http://localhost:8000/`.
+---
+
+## Engineering & Economic Trade-Offs
+
+| Dimension | Standard Metasearch Pattern | Travel Finder Architecture |
+| :--- | :--- | :--- |
+| **Matrix Query Cost** | `N * M` round-trip API calls | `N + M` one-way leg calls (`flight_leg:v2`, 24h TTL) paired locally |
+| **API Budget Safety** | Unbounded calls or billing overages | Redis calendar-month counter + HTTP 429 cutoff (`RAPIDAPI_MONTHLY_LIMIT`) |
+| **Nonstop Flight Ranking** | `CHEAPEST` sort buries direct flights under layovers | `BEST` sort when `direct_flights_only=True`, followed by codeshare deduplication |
+| **Accommodation Coverage** | Paid API only | Booking.com API + parallel Airbnb SSR (`curl_cffi chrome110`) at zero API quota cost |
+| **Urban Distance** | Straight-line air distance | 4-tier geocoding (`KNOWN_CITY_CENTERS` -> Redis 60d -> Booking -> Nominatim) with `1.15` circuity factor |
+| **Checkout Flow** | OTA affiliate wrapper | Direct airline, Booking.com, and Airbnb deep-links with localized `POS_CONFIG` parameters |
+
+---
+
+## API Contract Snapshot
+
+Interactive OpenAPI documentation is served at `/docs` alongside these primary endpoints:
+
+* `GET /`: Renders the Jinja2 + Alpine.js search dashboard (`/ui` redirects with HTTP 307).
+* `POST /api/v1/search/`: Expands date windows, queries cache/adapters, deduplicates codeshares, and returns up to `300` ranked deals (`150` packages + `150` single deals in `COMBINED` mode).
+* `GET /api/v1/quota/`: Returns monthly usage (`used`, `limit`, `remaining`, `warning`, `danger`).
+* `GET /api/v1/history/` & `DELETE /api/v1/history/`: Reads or clears the deduplicated `50`-item Redis search history.
+
+Example `POST /api/v1/search/` payload (`SearchQuery` in [app/models.py](app/models.py)):
+
+```json
+{
+  "mode": "COMBINED",
+  "trip_type": "ROUND_TRIP",
+  "origin": "MIL",
+  "destination": "BCN",
+  "date_from": "2026-06-10",
+  "date_from_end": "2026-06-12",
+  "date_to": "2026-06-14",
+  "date_to_end": "2026-06-16",
+  "adults": 2,
+  "direct_flights_only": true,
+  "max_distance_km": 3.0,
+  "vpn_country": "AUTO"
+}
+```
+
+---
 
 ## Quickstart
 
-### 1. Clone and Prepare Environment
+### 1. Clone and Configure
 
 ```powershell
 git clone https://github.com/FRA-0023/Travel_Finder.git
@@ -56,51 +99,53 @@ cp .env.example .env
 
 ### 2. Docker Compose (Recommended)
 
-Launch the FastAPI container and Redis AOF container:
+Starts the FastAPI service and Redis AOF persistence container:
 
 ```powershell
 docker compose up -d --build
 ```
 
-Open the dashboard at `http://localhost:8000/`.
+Open `http://localhost:8000/`. On Windows, [start_travel_finder.bat](start_travel_finder.bat) automates Docker Desktop startup, waits for `/api/v1/quota/`, and opens the browser.
 
-On Windows, you can also run [start_travel_finder.bat](start_travel_finder.bat) or [avvia_Travel_Finder.vbs](avvia_Travel_Finder.vbs) to automate Docker startup and open the browser automatically.
+### 3. Local Python Execution (Zero-Dependency Mode)
 
-### 3. Local Python Execution
-
-Start a local Redis instance (or run without Redis to fall back to the in-memory `DummyRedis` store), then install dependencies and start Uvicorn:
+When Redis is unavailable locally, the API falls back automatically to an in-memory `DummyRedis` store; when `RAPIDAPI_KEY` is empty, flight searches return a deterministic mock deal so you can inspect the full UI and pipeline offline:
 
 ```powershell
 pip install -r requirements.txt
 uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
+---
+
 ## Configuration
 
-Environment variables are loaded by [app/config.py](app/config.py) from `.env` (see [.env.example](.env.example)) and standard process environment variables:
+Settings are read by [app/config.py](app/config.py) from `.env` ([.env.example](.env.example)) and process environment variables:
 
-| Variable | Default | Description |
+| Variable | Default | Purpose |
 | :--- | :--- | :--- |
-| `RAPIDAPI_KEY` | `""` | RapidAPI key for Booking.com API endpoints. When empty, flight search returns a mock deal and Booking hotel search returns an empty list. |
-| `RAPIDAPI_BOOKING_HOST` | `booking-com.p.rapidapi.com` | RapidAPI host for flights, locations, and hotels. |
-| `RAPIDAPI_SKYSCANNER_HOST` | `skyscanner-api.p.rapidapi.com` | Reserved host configuration in `.env.example`. |
-| `PROXY_URL` | `None` | Optional proxy URL configuration. |
-| `REDIS_HOST` | `localhost` | Redis hostname (`redis` inside `docker-compose.yml`). |
-| `REDIS_PORT` | `6379` | Redis port read by `app/main.py`. |
-| `RAPIDAPI_MONTHLY_LIMIT` | `530` | Monthly request limit enforced by `app/services/quota.py`. |
-| `RAPIDAPI_INITIAL_BASELINE` | `0` | Initial monthly usage offset for quota tracking. |
+| `RAPIDAPI_KEY` | `""` | RapidAPI key for Booking.com endpoints (empty runs mock flight mode) |
+| `RAPIDAPI_BOOKING_HOST` | `booking-com.p.rapidapi.com` | RapidAPI host for flights, locations, and hotels |
+| `RAPIDAPI_SKYSCANNER_HOST` | `skyscanner-api.p.rapidapi.com` | Reserved host configuration in `.env.example` |
+| `PROXY_URL` | `None` | Optional HTTP proxy URL |
+| `REDIS_HOST` | `localhost` | Redis hostname (`redis` in `docker-compose.yml`) |
+| `REDIS_PORT` | `6379` | Redis port read by `app/main.py` |
+| `RAPIDAPI_MONTHLY_LIMIT` | `530` | Monthly request ceiling enforced before returning HTTP 429 |
+| `RAPIDAPI_INITIAL_BASELINE` | `0` | Initial monthly counter offset for mid-cycle deployments |
 
-To obtain a `RAPIDAPI_KEY`, register on [RapidAPI](https://rapidapi.com/signup), subscribe to a plan on the [Booking.com API](https://rapidapi.com/tipsters/api/booking-com), and copy the `X-RapidAPI-Key` value into `.env`.
+---
 
-## Testing
+## Testing & CI
 
-The test configuration in [pytest.ini](pytest.ini) targets [app/tests/](app/tests/). Run the integration suite locally:
+The integration suite in [app/tests/](app/tests/) verifies matrix expansion, dual-range capping, codeshare deduplication, quota HTTP 429 cutoffs, and `DummyRedis` history persistence across **29 integration tests**:
 
 ```powershell
 python -m pytest app/tests/ -v
 ```
 
-CI runs the same test suite on Python 3.11 with a Redis service container via [.github/workflows/ci.yml](.github/workflows/ci.yml).
+GitHub Actions executes the same suite against a live Redis container on Python 3.11 via [.github/workflows/ci.yml](.github/workflows/ci.yml).
+
+---
 
 ## License
 
