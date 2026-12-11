@@ -1,8 +1,9 @@
 ---
 name: testing-strategy
 description: >
-  MUST USE THIS SKILL whenever writing, running, designing, or repairing tests (unit test, integration test, pytest, mocks) to verify code correctness.
-  Attiva per keyword o intenti concreti: "scrivi test", "esegui test", "unit test", "pytest", "strategia di test", "test coverage", "integrazione test", "tdd", "verifica codice", "valida modifiche", "mock client", "test suite", "fix test falliti".
+  MUST USE THIS SKILL ogni volta che l'agente scrive, esegue, progetta o ripara test (unit test, integration test, pytest, mock) per verificare la correttezza del codice.
+  Attiva per: "scrivi test", "esegui test", "unit test", "pytest", "strategia di test", "test coverage", "tdd", "mock client", "test suite", "fix test falliti".
+  Precedenza: il controllo finale prima di dichiarare completata una modifica (typecheck, lint, test, eval) appartiene ad autonomous-verification-gate, che può affiancare questa skill per la parte di test.
   NON attivare se non è richiesto testare o verificare il funzionamento del software.
 tags: [dev-backend]
 ---

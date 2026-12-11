@@ -1,5 +1,4 @@
 import asyncio
-import os
 import sys
 
 if sys.platform == 'win32':
@@ -14,7 +13,7 @@ async def run():
     print(f"Proxy configurato: {'[PRESENTE]' if settings.proxy_url else '[ASSENTE]'}\n")
     
     adapter = FlightAdapter()
-    query = SearchQuery(mode="FLIGHT_ONLY", origin="MXP", destination="JFK", date="2026-10-15")
+    query = SearchQuery(mode="FLIGHT_ONLY", origin="MXP", destination="JFK", date_from="2026-10-15")
     
     print("Iniziando il fetching da Skyscanner API...")
     deals = await adapter.fetch_skyscanner(query)

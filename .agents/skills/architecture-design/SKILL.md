@@ -1,11 +1,8 @@
 ---
 name: architecture-design
-description: >
-  MUST USE THIS SKILL whenever designing, defining, or evaluating high-level software system architecture, component boundaries, domain decomposition (DDD), or technology stacks before implementation.
-  Attiva per keyword o intenti concreti: "progetta l'architettura", "system design", "high-level architecture", "come strutturo questo progetto", "che architettura uso per", "quali componenti servono", "bounded context", "C4 model", "ADR", "macro-architettura".
-  Produce un documento architetturale pre-codice completo (requisiti di qualità, bounded context DDD, diagrammi C4 Mermaid, stack con trade-off, ADR Michael Nygard, rischi).
-  NON attivare per generare o refactorare codice (usa solid-principles o master-hexagonal-architecture), per scelte isolate di singole librerie (usa clear-thinking-decision-making), o per configurazioni container con architettura già nota (usa docker-compose-patterns).
-tags: [dev-backend]
+description: 'MUST USE THIS SKILL per progettare o valutare l''architettura software di alto livello prima dell''implementazione: componenti, bounded context DDD, stack con trade-off. Produce un documento pre-codice (requisiti di qualità, diagrammi C4 Mermaid, ADR, rischi). Attiva per: "progetta l''architettura", "system design", "come strutturo questo progetto", "che architettura uso", "bounded context", "C4 model", "ADR", "macro-architettura". NON attivare per generare o refactorare codice (usa solid-principles o master-hexagonal-architecture), scelte isolate di librerie (usa clear-thinking-decision-making) o container con architettura nota (usa docker-compose-patterns).'
+tags:
+- dev-backend
 ---
 
 > ℹ️ **Skill in esecuzione**: `architecture-design`

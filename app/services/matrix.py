@@ -24,13 +24,95 @@ def expand_atomic_queries(query: SearchQuery) -> list[SearchQuery]:
     # ARCHITETTURA: Distinzione deterministica tra date fisse (Andata/Ritorno o Check-in/Check-out) e finestra flessibile.
     # TRADE-OFF: Se flexible_dates=False, date_to definisce esattamente la data di ritorno/checkout (nights = delta giorni)
     # ed evita l'esplosione esponenziale delle chiamate API non richieste dall'utente.
+    effective_date_to = query.date_to
     if query.mode == "FLIGHT_ONLY" and getattr(query, "trip_type", "ONEWAY") == "ONEWAY":
-        query.date_to = None
+        effective_date_to = None
 
+    is_dual_range = bool(query.date_from_end or query.date_to_end)
+
+    if is_dual_range:
+        # ARCHITETTURA: Modalità Doppia Fascia (Fascia Andata + Fascia Ritorno).
+        # Genera unicamente combinazioni (data_andata, data_ritorno) con date reali desiderate dall'utente,
+        # azzerando lo spreco di chiamate API per notti non gradite (es. ritorno il 15 quando si voleva tra 20 e 25).
+        start_out = datetime.strptime(query.date_from.strip(), "%Y-%m-%d")
+        if query.date_from_end and query.date_from_end.strip() != query.date_from.strip():
+            end_out = datetime.strptime(query.date_from_end.strip(), "%Y-%m-%d")
+            # PERFORMANCE: Limita l'escursione di ciascuna fascia a massimo 14 giorni per proteggere la quota RapidAPI
+            if (end_out - start_out).days > 14:
+                end_out = start_out + timedelta(days=14)
+        else:
+            end_out = start_out
+
+        outbound_dates = []
+        curr = start_out
+        while curr <= end_out:
+            outbound_dates.append(curr.strftime("%Y-%m-%d"))
+            curr += timedelta(days=1)
+
+        is_round_trip = getattr(query, "trip_type", "ONEWAY") == "ROUND_TRIP" or query.mode in ("COMBINED", "ACCOMMODATION_ONLY")
+        return_dates = []
+        if is_round_trip and effective_date_to:
+            start_ret = datetime.strptime(effective_date_to.strip(), "%Y-%m-%d")
+            if query.date_to_end and query.date_to_end.strip() != effective_date_to.strip():
+                end_ret = datetime.strptime(query.date_to_end.strip(), "%Y-%m-%d")
+                if (end_ret - start_ret).days > 14:
+                    end_ret = start_ret + timedelta(days=14)
+            else:
+                end_ret = start_ret
+
+            curr = start_ret
+            while curr <= end_ret:
+                return_dates.append(curr.strftime("%Y-%m-%d"))
+                curr += timedelta(days=1)
+
+        date_combos = []
+        if not is_round_trip or not return_dates:
+            for dt_out in outbound_dates:
+                date_combos.append((dt_out, query.nights or 1, None))
+        else:
+            for dt_out in outbound_dates:
+                dt_out_obj = datetime.strptime(dt_out, "%Y-%m-%d")
+                for dt_ret in return_dates:
+                    dt_ret_obj = datetime.strptime(dt_ret, "%Y-%m-%d")
+                    if dt_ret_obj <= dt_out_obj:
+                        continue
+                    n = (dt_ret_obj - dt_out_obj).days
+                    if getattr(query, "flexible_dates", False):
+                        if query.nights and query.nights > 1 and n < query.nights:
+                            continue
+                        if query.max_nights and n > query.max_nights:
+                            continue
+                    date_combos.append((dt_out, n, dt_ret))
+
+        # PERFORMANCE: Quota Guard per prevenire sovraccarico quota API nel caso di fasce molto ampie
+        if len(date_combos) > 30:
+            avg_n = sum(c[1] for c in date_combos) / len(date_combos)
+            date_combos.sort(key=lambda c: abs(c[1] - avg_n))
+            date_combos = date_combos[:30]
+            date_combos.sort(key=lambda c: (c[0], c[1]))
+
+        atomic_queries = []
+        for o, d, hc, (dt_from, n, dt_ret) in itertools.product(origins, destinations, hotel_cities, date_combos):
+            q = query.model_copy()
+            q.origin = o or ""
+            q.destination = d or ""
+            q.hotel_city = hc
+            q.date_from = dt_from
+            q.date_from_end = None
+            q.date_to = dt_ret
+            q.date_to_end = None
+            q.nights = n
+            q.max_nights = n
+            atomic_queries.append(q)
+        return atomic_queries
+
+    # Modalità Legacy (Data fissa o Finestra flessibile singola pre-esistente)
     dates = []
-    if getattr(query, "flexible_dates", False) and query.date_to:
+    effective_nights = query.nights
+    effective_max_nights = query.max_nights
+    if getattr(query, "flexible_dates", False) and effective_date_to:
         start_dt = datetime.strptime(query.date_from, "%Y-%m-%d")
-        end_dt = datetime.strptime(query.date_to, "%Y-%m-%d")
+        end_dt = datetime.strptime(effective_date_to, "%Y-%m-%d")
         # PERFORMANCE: Limita la finestra flessibile a massimo 14 giorni per proteggere il budget quota RapidAPI
         if (end_dt - start_dt).days > 14:
             end_dt = start_dt + timedelta(days=14)
@@ -38,20 +120,20 @@ def expand_atomic_queries(query: SearchQuery) -> list[SearchQuery]:
         while curr <= end_dt:
             dates.append(curr.strftime("%Y-%m-%d"))
             curr += timedelta(days=1)
-        nights_list = list(range(query.nights, (query.max_nights or query.nights) + 1))
+        nights_list = list(range(effective_nights, (effective_max_nights or effective_nights) + 1))
     else:
         dates = [x.strip() for x in query.date_from.split(",") if x.strip()]
-        if query.date_to and not getattr(query, "flexible_dates", False):
+        if effective_date_to and not getattr(query, "flexible_dates", False):
             try:
                 d_from = datetime.strptime(query.date_from, "%Y-%m-%d")
-                d_to = datetime.strptime(query.date_to, "%Y-%m-%d")
+                d_to = datetime.strptime(effective_date_to, "%Y-%m-%d")
                 delta_days = (d_to - d_from).days
                 if delta_days > 0:
-                    query.nights = delta_days
-                    query.max_nights = delta_days
+                    effective_nights = delta_days
+                    effective_max_nights = delta_days
             except Exception:
                 pass
-        nights_list = list(range(query.nights, (query.max_nights or query.nights) + 1))
+        nights_list = list(range(effective_nights, (effective_max_nights or effective_nights) + 1))
 
     atomic_queries = []
     for o, d, hc, dt, n in itertools.product(origins, destinations, hotel_cities, dates, nights_list):
@@ -84,58 +166,79 @@ def pair_round_trip_flights(
             continue
         try:
             out_dt = datetime.strptime(out_date_str, "%Y-%m-%d")
-            ret_date_str = (out_dt + timedelta(days=query.nights)).strftime("%Y-%m-%d")
         except Exception:
             continue
 
-        matching_returns = returns_by_date.get(ret_date_str, [])
-        for ret in matching_returns:
-            tot_price = round(out.price_eur + ret.price_eur, 2)
-            if query.max_price_eur and tot_price > query.max_price_eur:
+        # ARCHITETTURA: Iterazione dinamica sulle date di ritorno disponibili.
+        # TRADE-OFF: Invece di richiedere una durata fissa rigida per tutte le combinazioni,
+        # consente di abbinare andate e ritorni di qualsiasi fascia garantendo coerenza temporale (r_dt > out_dt).
+        for r_date_str, matching_returns in returns_by_date.items():
+            try:
+                r_dt = datetime.strptime(r_date_str, "%Y-%m-%d")
+            except Exception:
                 continue
 
-            rt_id = f"RT_{out.id}_{ret.id}"
-            out_carrier = out.sub_provider or "Carrier"
-            ret_carrier = ret.sub_provider or "Carrier"
-            sub_p = f"{out_carrier} + {ret_carrier}" if out_carrier != ret_carrier else out_carrier
+            if r_dt <= out_dt:
+                continue
 
-            rt_ctx = f"{out_date_str} ➔ {ret_date_str} ({query.nights}N A/R)"
-            
-            combined_rt.append(TravelDeal(
-                id=rt_id,
-                provider="Direct Carriers A/R (0% Markup)",
-                sub_provider=sub_p,
-                deal_type="flight",
-                trip_type="round_trip",
-                matrix_context=rt_ctx,
-                price_eur=tot_price,
-                required_vpn_country=out.required_vpn_country,
-                flight_number=f"Andata: {out.flight_number or 'Volo'}",
-                departure_time=out.departure_time,
-                origin=out.origin,
-                destination=out.destination,
-                deep_link=out.deep_link,
-                return_flight_number=f"Ritorno: {ret.flight_number or 'Volo'}",
-                return_departure_time=ret.departure_time,
-                return_origin=ret.origin,
-                return_destination=ret.destination,
-                return_deep_link=ret.deep_link,
-                return_sub_provider=ret_carrier,
-                package_details={
-                    "outbound": out.model_dump(),
-                    "return": ret.model_dump(),
-                    "outbound_price": out.price_eur,
-                    "return_price": ret.price_eur,
-                    "origin": out.origin,
-                    "destination": out.destination,
-                    "return_origin": ret.origin,
-                    "return_destination": ret.destination,
-                    "outbound_link": out.deep_link,
-                    "return_link": ret.deep_link,
-                    "total_price": tot_price,
-                    "nights": query.nights
-                }
-            ))
+            pair_nights = (r_dt - out_dt).days
+
+            if getattr(query, "flexible_dates", False) or query.date_from_end or query.date_to_end:
+                if query.nights and query.nights > 1 and pair_nights < query.nights:
+                    continue
+                if query.max_nights and pair_nights > query.max_nights:
+                    continue
+            else:
+                if pair_nights != query.nights:
+                    continue
+
+            for ret in matching_returns:
+                tot_price = round(out.price_eur + ret.price_eur, 2)
+                if query.max_price_eur and tot_price > query.max_price_eur:
+                    continue
+
+                rt_id = f"RT_{out.id}_{ret.id}"
+                out_carrier = out.sub_provider or "Carrier"
+                ret_carrier = ret.sub_provider or "Carrier"
+                sub_p = f"{out_carrier} + {ret_carrier}" if out_carrier != ret_carrier else out_carrier
+
+                rt_ctx = f"{out_date_str} ➔ {r_date_str} ({pair_nights}N A/R)"
+                
+                combined_rt.append(TravelDeal(
+                    id=rt_id,
+                    provider="Direct Carriers A/R (0% Markup)",
+                    sub_provider=sub_p,
+                    deal_type="flight",
+                    trip_type="round_trip",
+                    matrix_context=rt_ctx,
+                    price_eur=tot_price,
+                    required_vpn_country=out.required_vpn_country,
+                    flight_number=f"Andata: {out.flight_number or 'Volo'}",
+                    departure_time=out.departure_time,
+                    origin=out.origin,
+                    destination=out.destination,
+                    deep_link=out.deep_link,
+                    return_flight_number=f"Ritorno: {ret.flight_number or 'Volo'}",
+                    return_departure_time=ret.departure_time,
+                    return_origin=ret.origin,
+                    return_destination=ret.destination,
+                    return_deep_link=ret.deep_link,
+                    return_sub_provider=ret_carrier,
+                    package_details={
+                        "outbound": out.model_dump(),
+                        "return": ret.model_dump(),
+                        "outbound_price": out.price_eur,
+                        "return_price": ret.price_eur,
+                        "origin": out.origin,
+                        "destination": out.destination,
+                        "return_origin": ret.origin,
+                        "return_destination": ret.destination,
+                        "outbound_link": out.deep_link,
+                        "return_link": ret.deep_link,
+                        "total_price": tot_price,
+                        "nights": pair_nights
+                    }
+                ))
 
     combined_rt.sort(key=lambda x: x.price_eur)
     return combined_rt

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="it" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>{% block title %}Travel Matrix Engine{% endblock %}</title>
+
+    <!-- Custom Travel Finder SVG Favicon -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231e3a8a'/><path d='M16 4l2.5 8.5H27l-7 5 2.5 8.5-6.5-5-6.5 5 2.5-8.5-7-5h8.5z' fill='%2360a5fa'/></svg>">
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Alpine.js Plugins & Core -->
+    <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+    <!-- Custom Stylesheet (Design Tokens, Glassmorphism, Animations) -->
+    <link rel="stylesheet" href="/static/css/custom.css">
+
+    <!-- Core Modular JS Utilities -->
+    <script src="/static/js/date-utils.js"></script>
+    <script src="/static/js/i18n.js"></script>
+    <script src="/static/js/app.js"></script>
+</head>
+<body class="min-h-screen relative overflow-x-hidden selection:bg-blue-500/30">
+    <!-- Perspective Micro-Grid Layer (Depth & Technical Texture) -->
+    <div class="bg-grid-pattern"></div>
+
+    <!-- Volumetric Ambient Light Elements (3D Atmospheric Lighting) -->
+    <div class="fixed -top-32 -left-32 w-[600px] h-[600px] bg-gradient-to-br from-blue-600/20 via-indigo-600/10 to-transparent rounded-full blur-[140px] pointer-events-none z-0"></div>
+    <div class="fixed top-1/4 -right-32 w-[550px] h-[550px] bg-gradient-to-bl from-cyan-500/12 via-blue-700/8 to-transparent rounded-full blur-[140px] pointer-events-none z-0"></div>
+    <div class="fixed -bottom-32 left-1/4 w-[700px] h-[550px] bg-gradient-to-tr from-purple-800/18 via-indigo-900/12 to-transparent rounded-full blur-[160px] pointer-events-none z-0"></div>
+
+    {% block content %}{% endblock %}
+</body>
+</html>

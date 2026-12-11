@@ -1,0 +1,36 @@
+        <!-- Skeleton Loader Screen (Zero Layout Shift, Doherty Threshold <400ms) -->
+        <div class="glass-panel rounded-2xl shadow-xl overflow-hidden mb-6 p-5 space-y-4" x-show="loading" x-cloak x-transition.opacity>
+            <div class="flex justify-between items-center pb-3 border-b border-zinc-800/60">
+                <div class="h-5 w-44 skeleton-shimmer rounded-lg"></div>
+                <div class="h-5 w-28 skeleton-shimmer rounded-lg"></div>
+            </div>
+            <div class="space-y-3">
+                <template x-for="i in [1, 2, 3]">
+                    <div class="p-3.5 rounded-xl bg-zinc-900/40 border border-zinc-800/40 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+                        <div class="space-y-1.5 flex-1">
+                            <div class="h-4 w-52 skeleton-shimmer rounded-md"></div>
+                            <div class="h-3 w-36 skeleton-shimmer rounded-md"></div>
+                        </div>
+                        <div class="h-6 w-20 skeleton-shimmer rounded-md"></div>
+                        <div class="h-9 w-44 skeleton-shimmer rounded-lg"></div>
+                    </div>
+                </template>
+            </div>
+        </div>
+
+        <!-- Actionable Error Banner -->
+        <div x-show="errorMessage" x-cloak x-transition.opacity
+             class="glass-panel rounded-2xl border border-rose-500/30 bg-rose-950/20 p-4 mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center flex-shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                </div>
+                <div>
+                    <h4 class="text-sm font-bold text-rose-200" x-text="t('commError')">Errore di Comunicazione</h4>
+                    <p class="text-xs text-rose-300/80 mt-0.5" x-text="errorMessage"></p>
+                </div>
+            </div>
+            <button @click="executeSearch()" class="px-3.5 py-1.5 bg-rose-600/30 hover:bg-rose-600/50 text-rose-200 text-xs font-semibold rounded-lg border border-rose-500/40 transition-colors" x-text="t('retry')">
+                Riprova
+            </button>
+        </div>

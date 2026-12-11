@@ -1,49 +1,92 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import RedirectResponse
-from typing import List, Optional
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.templating import Jinja2Templates
+from typing import Optional
+from contextlib import asynccontextmanager
 import json
 import os
 import redis
 import asyncio
 import sys
-from datetime import datetime, timedelta
+import time
 
 if sys.platform == 'win32':
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
+from curl_cffi.requests import AsyncSession
 from app.models import SearchQuery, TravelDeal
-from app.adapters.flights import FlightAdapter, build_direct_airline_link
-from app.adapters.accommodations import AccommodationAdapter, build_booking_hotel_link
+from app.adapters.flights import FlightAdapter
+from app.adapters.accommodations import AccommodationAdapter
 from app.services.quota import get_quota_status, ensure_quota_initialized
-from app.services.history import get_query_signature, record_search_history, get_search_history, clear_search_history
+from app.services.history import record_search_history, get_search_history, clear_search_history
 from app.services.matrix import expand_atomic_queries, generate_combined_packages
 
-app = FastAPI(title="Travel Finder API - Production", version="2.0.0")
+@asynccontextmanager
+async def lifespan(fastapi_app: FastAPI):
+    async with AsyncSession(impersonate="chrome110") as shared_session:
+        fastapi_app.state.http_session = shared_session
+        yield
+    fastapi_app.state.http_session = None
 
-app.mount("/ui", StaticFiles(directory="app/static", html=True), name="static")
 
-@app.get("/")
-def root_redirect():
-    return RedirectResponse(url="/ui/")
+app = FastAPI(title="Travel Finder API - Production", version="2.0.0", lifespan=lifespan)
 
-# ARCHITETTURA: Connessione Redis resiliente con retry loop progressivo e fallback in-memory (DummyRedis).
-# Risolve la race condition al boot di Docker in cui Redis impiega ~300-500ms a caricare AOF.
-# TRADE-OFF: Attendere fino a 3 secondi all'avvio garantisce la persistenza reale dei dati su disco senza bloccare l'esecuzione locale.
-import time
+# ARCHITETTURA: Inizializzazione motore Jinja2 per composizione di template parziali server-side
+templates = Jinja2Templates(directory="app/templates")
 
+# ARCHITETTURA: Middleware anti-caching per evitare che i browser memorizzino HTML/JS obsoleti
+@app.middleware("http")
+async def add_no_cache_header(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/ui") or request.url.path == "/":
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+    return response
+
+# Mount degli asset statici (JS modulari, CSS tokens, favicon)
+app.mount("/static", StaticFiles(directory="app/static"), name="static_assets")
+
+
+@app.get("/ui", include_in_schema=False)
+@app.get("/ui/{path:path}", include_in_schema=False)
+async def redirect_legacy_ui(path: str = ""):
+    return RedirectResponse(url="/", status_code=307)
+
+@app.get("/", response_class=HTMLResponse)
+async def root_index(request: Request):
+    # ARCHITETTURA: Rendering modulare Jinja2 server-side.
+    # Consente di comporre header, drawer, filtri, calendari e risultati da template dedicati,
+    # mantenendo inalterata la leggerezza del runtime Python senza l'overhead di framework JS complessi.
+    return templates.TemplateResponse("index.html", {
+        "request": request
+    }, headers={
+        "Cache-Control": "no-cache, no-store, must-revalidate",
+        "Pragma": "no-cache",
+        "Expires": "0"
+    })
+
+# Connessione Redis resiliente con socket_connect_timeout esplicito per evitare attese lunghe a freddo su Windows
 redis_host = os.getenv('REDIS_HOST', 'localhost')
 redis_port = int(os.getenv('REDIS_PORT', 6379))
 redis_client = None
 
-for attempt in range(1, 6):
+for attempt in range(1, 4):
     try:
-        candidate = redis.Redis(host=redis_host, port=redis_port, db=0, socket_timeout=2)
+        candidate = redis.Redis(
+            host=redis_host,
+            port=redis_port,
+            db=0,
+            socket_connect_timeout=0.5,
+            socket_timeout=1.5,
+        )
         candidate.ping()
         redis_client = candidate
         break
     except (redis.ConnectionError, redis.TimeoutError):
-        time.sleep(0.5)
+        if attempt < 3:
+            time.sleep(0.25)
 
 if redis_client is None:
     class DummyRedis:
@@ -135,48 +178,72 @@ async def search(query: SearchQuery, save_history: bool = True, force_live: bool
     if queries_to_fetch:
         quota_info = get_quota_status(redis_client)
         if quota_info.get("remaining", 0) <= 0:
+            used_calls = quota_info.get("used", 0)
+            limit_calls = quota_info.get("limit", 530)
             raise HTTPException(
                 status_code=429,
-                detail="Quota mensile RapidAPI esaurita (530/530 chiamate). Le ricerche da cache rimangono disponibili."
+                detail=f"Quota mensile RapidAPI esaurita ({used_calls}/{limit_calls} chiamate). Le ricerche da cache rimangono disponibili."
             )
 
-    # 2. Esecuzione sequenziale controllata (0.5s anti-429) con quota tracking
-    for atomic_q, c_key in queries_to_fetch:
-        fresh_deals = []
-        try:
-            if atomic_q.mode in ["FLIGHT_ONLY", "COMBINED"]:
-                f_deals = await flight_adapter.fetch_skyscanner(atomic_q, redis_client=redis_client)
-                fresh_deals.extend(f_deals)
-            if atomic_q.mode in ["ACCOMMODATION_ONLY", "COMBINED"]:
-                # ARCHITETTURA: Ricerca concorrente Booking + Airbnb per minimizzare la latenza.
-                # Airbnb estrae appartamenti reali con scraper headless, Booking via RapidAPI.
-                booking_task = accommodation_adapter.fetch_booking(atomic_q, redis_client=redis_client)
-                airbnb_task = accommodation_adapter.fetch_airbnb(atomic_q, redis_client=redis_client)
-                bkg_res, abnb_res = await asyncio.gather(booking_task, airbnb_task, return_exceptions=True)
-                
-                if isinstance(bkg_res, list):
-                    fresh_deals.extend(bkg_res)
-                elif isinstance(bkg_res, Exception):
-                    print(f"Booking fetch error: {bkg_res}")
+    # 2. Esecuzione concorrente con semaforo (max 2 richieste parallele) per bilanciare latenza e rate limit RapidAPI
+    shared_http_session = getattr(app.state, "http_session", None)
+    sem = asyncio.Semaphore(2)
 
-                if isinstance(abnb_res, list):
-                    fresh_deals.extend(abnb_res)
-                elif isinstance(abnb_res, Exception):
-                    print(f"Airbnb fetch error: {abnb_res}")
-        except Exception as e:
-            print(f"Error fetching atomic query {atomic_q.origin}->{atomic_q.destination} on {atomic_q.date_from}: {e}")
-
-
-        if fresh_deals:
+    async def _fetch_atomic_query(atomic_q: SearchQuery, c_key: str) -> list[TravelDeal]:
+        async with sem:
+            fresh_deals: list[TravelDeal] = []
             try:
-                serialized = json.dumps([d.model_dump() for d in fresh_deals])
-                if hasattr(redis_client, 'setex'):
-                    redis_client.setex(c_key, 86400, serialized)
-            except Exception as e:
-                print(f"Redis save error: {e}")
+                if atomic_q.mode in ["FLIGHT_ONLY", "COMBINED"]:
+                    f_deals = await flight_adapter.fetch_skyscanner(
+                        atomic_q,
+                        redis_client=redis_client,
+                        http_session=shared_http_session,
+                    )
+                    fresh_deals.extend(f_deals)
+                if atomic_q.mode in ["ACCOMMODATION_ONLY", "COMBINED"]:
+                    booking_task = accommodation_adapter.fetch_booking(
+                        atomic_q,
+                        redis_client=redis_client,
+                        http_session=shared_http_session,
+                    )
+                    airbnb_task = accommodation_adapter.fetch_airbnb(
+                        atomic_q,
+                        redis_client=redis_client,
+                        http_session=shared_http_session,
+                    )
+                    bkg_res, abnb_res = await asyncio.gather(booking_task, airbnb_task, return_exceptions=True)
 
-        all_deals.extend(fresh_deals)
-        await asyncio.sleep(0.4)
+                    if isinstance(bkg_res, list):
+                        fresh_deals.extend(bkg_res)
+                    elif isinstance(bkg_res, Exception):
+                        print(f"Booking fetch error: {bkg_res}")
+
+                    if isinstance(abnb_res, list):
+                        fresh_deals.extend(abnb_res)
+                    elif isinstance(abnb_res, Exception):
+                        print(f"Airbnb fetch error: {abnb_res}")
+            except Exception as e:
+                print(f"Error fetching atomic query {atomic_q.origin}->{atomic_q.destination} on {atomic_q.date_from}: {e}")
+
+            if fresh_deals:
+                try:
+                    serialized = json.dumps([d.model_dump() for d in fresh_deals])
+                    if hasattr(redis_client, 'setex'):
+                        redis_client.setex(c_key, 86400, serialized)
+                except Exception as e:
+                    print(f"Redis save error: {e}")
+
+            if len(queries_to_fetch) > 1:
+                await asyncio.sleep(0.25)
+
+            return fresh_deals
+
+    if queries_to_fetch:
+        batch_results = await asyncio.gather(
+            *[_fetch_atomic_query(aq, ck) for aq, ck in queries_to_fetch]
+        )
+        for deals_chunk in batch_results:
+            all_deals.extend(deals_chunk)
 
     # 3. Deduplicazione Intelligente: Anti-Codeshare per voli e unicità hotel
     # Se due voli hanno medesima tratta, data e orario di decollo (es. Finnair e American Airlines),

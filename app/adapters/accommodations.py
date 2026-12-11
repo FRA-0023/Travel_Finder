@@ -1,14 +1,23 @@
 from app.models import SearchQuery, TravelDeal
 from app.config import settings
 from app.services.quota import increment_quota
-from app.services.locations import resolve_booking_location
-import asyncio
+from app.services.locations import resolve_booking_location, resolve_city_center_coordinates, calculate_urban_distance_km
 import json
 import re
 import base64
 from urllib.parse import quote
 from datetime import datetime, timedelta
+from contextlib import asynccontextmanager
 from curl_cffi.requests import AsyncSession
+
+
+@asynccontextmanager
+async def _use_or_create_session(http_session: AsyncSession | None = None):
+    if http_session is not None:
+        yield http_session
+    else:
+        async with AsyncSession(impersonate="chrome110") as local_session:
+            yield local_session
 
 
 def build_booking_hotel_link(base_url: str | None, dest_id: str | None, dest_type: str | None, checkin: str, checkout: str, adults: int = 1, rooms: int = 1) -> str:
@@ -86,7 +95,12 @@ def resolve_accommodation_vpn(target: str, raw_vpn: str = "AUTO") -> str:
     return "US"
 
 class AccommodationAdapter:
-    async def fetch_booking(self, query: SearchQuery, redis_client=None) -> list[TravelDeal]:
+    async def fetch_booking(
+        self,
+        query: SearchQuery,
+        redis_client=None,
+        http_session: AsyncSession | None = None,
+    ) -> list[TravelDeal]:
         if not settings.rapidapi_key:
             return []
 
@@ -101,7 +115,7 @@ class AccommodationAdapter:
             return []
 
         try:
-            async with AsyncSession(impersonate="chrome110") as session:
+            async with _use_or_create_session(http_session) as session:
                 # Step 1: Resolve Location with Redis persistent cache
                 dest_id, dest_type = await resolve_booking_location(
                     search_target,
@@ -172,7 +186,7 @@ class AccommodationAdapter:
                     search_params["categories_filter_ids"] = categories_str
 
                 search_url = f"https://{settings.rapidapi_booking_host}/v1/hotels/search"
-                search_resp = await session.get(search_url, params=search_params, headers=headers)
+                search_resp = await session.get(search_url, params=search_params, headers=headers, timeout=15)
                 search_resp.raise_for_status()
 
                 if redis_client:
@@ -243,6 +257,7 @@ class AccommodationAdapter:
                     if has_bf:
                         ctx_meta.append("Breakfast")
 
+                    ctx = f"{ctx_base} • {' • '.join(ctx_meta)}" if ctx_meta else ctx_base
                     hotel_vpn = resolve_accommodation_vpn(search_target, getattr(query, 'vpn_country', 'AUTO'))
                     deals.append(TravelDeal(
                         id=f"BKG_{hotel.get('hotel_id')}_{checkin}_{query.nights}N",
@@ -269,7 +284,12 @@ class AccommodationAdapter:
             print(f"Booking API Error: {e}")
             return []
 
-    async def fetch_airbnb(self, query: SearchQuery, redis_client=None) -> list[TravelDeal]:
+    async def fetch_airbnb(
+        self,
+        query: SearchQuery,
+        redis_client=None,
+        http_session: AsyncSession | None = None,
+    ) -> list[TravelDeal]:
         """
         # ARCHITETTURA: Estrazione deterministica e diretta degli alloggi Airbnb reali tramite scraping
         # HTTP client-side con impersonazione TLS Chrome (curl_cffi AsyncSession).
@@ -322,12 +342,19 @@ class AccommodationAdapter:
                     hotel_budget = query.max_price_hotel_eur if query.max_price_hotel_eur is not None else (query.max_price_eur if query.mode == "ACCOMMODATION_ONLY" else None)
                     if hotel_budget:
                         deals = [d for d in deals if d.price_eur <= hotel_budget]
+                    if query.max_distance_km is not None:
+                        deals = [d for d in deals if d.distance_to_center_km is not None and d.distance_to_center_km <= query.max_distance_km]
                     return deals
             except Exception as e:
                 print(f"Redis Airbnb cache read error: {e}")
 
         # 2. Scrape live con curl_cffi AsyncSession
         deals = []
+        center_lat, center_lng = await resolve_city_center_coordinates(
+            search_target,
+            redis_client=redis_client,
+            session=http_session,
+        )
         try:
             clean_city = quote(search_target.strip())
             url = f"https://www.airbnb.it/s/{clean_city}/homes?checkin={checkin}&checkout={checkout}&adults={adults}&currency=EUR"
@@ -339,7 +366,7 @@ class AccommodationAdapter:
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
             }
 
-            async with AsyncSession(impersonate="chrome110") as session:
+            async with _use_or_create_session(http_session) as session:
                 resp = await session.get(url, headers=headers, timeout=15)
                 if resp.status_code != 200:
                     print(f"Airbnb scraper returned HTTP {resp.status_code}")
@@ -427,6 +454,34 @@ class AccommodationAdapter:
                     if hotel_budget and price > hotel_budget:
                         continue
 
+                    # ARCHITETTURA: Estrazione coordinate native dell'annuncio e calcolo distanza sferica.
+                    # STATISTICA: Integrazione del circuity factor (+15%) per stimare la distanza stradale effettiva.
+                    dsl_loc = (item.get("demandStayListing") or {}).get("location") or {}
+                    coord = dsl_loc.get("coordinate") or {}
+                    item_lat = coord.get("latitude")
+                    item_lng = coord.get("longitude")
+                    if item_lat is None or item_lng is None:
+                        fb_coord = (item.get("listing") or {}).get("coordinate") or item.get("coordinate") or {}
+                        item_lat = fb_coord.get("latitude")
+                        item_lng = fb_coord.get("longitude")
+
+                    dist_km = None
+                    if center_lat is not None and center_lng is not None and item_lat is not None and item_lng is not None:
+                        try:
+                            raw_dist = calculate_urban_distance_km(
+                                center_lat, center_lng, float(item_lat), float(item_lng), circuity_factor=1.15
+                            )
+                            dist_km = round(raw_dist, 2)
+                        except Exception:
+                            dist_km = None
+
+                    # ARCHITETTURA: Filtraggio deterministico per raggio chilometrico massimo dal centro urbano.
+                    # Se l'utente specifica max_distance_km, gli annunci oltre soglia o privi di coordinate
+                    # vengono esclusi per eliminare falsi positivi periferici.
+                    if query.max_distance_km is not None:
+                        if dist_km is None or dist_km > query.max_distance_km:
+                            continue
+
                     # Estrazione nome / titolo
                     name = ""
                     name_loc = item.get("nameLocalized")
@@ -448,17 +503,12 @@ class AccommodationAdapter:
                                 pass
 
                     # Dettagli camere e letti
-                    sc = item.get("structuredContent") or {}
-                    beds_info = []
-                    for line in sc.get("primaryLine", []):
-                        if isinstance(line, dict) and line.get("body"):
-                            beds_info.append(line.get("body"))
-                    beds_str = ", ".join(beds_info)
-
                     deep_link = f"https://www.airbnb.it/rooms/{room_id}?check_in={checkin}&check_out={checkout}&adults={adults}"
                     
                     ctx_base = f"{checkin} to {checkout} | {search_target.capitalize()} ({query.nights}N) • Airbnb"
                     ctx_meta = []
+                    if dist_km is not None:
+                        ctx_meta.append(f"{dist_km:.1f} km to center")
                     if r_score:
                         ctx_meta.append(f"Score {r_score}")
                     ctx = f"{ctx_base} • {' • '.join(ctx_meta)}" if ctx_meta else ctx_base
@@ -474,7 +524,7 @@ class AccommodationAdapter:
                         accommodation_name=name,
                         deep_link=deep_link,
                         airbnb_deep_link=deep_link,
-                        distance_to_center_km=None,
+                        distance_to_center_km=dist_km,
                         stars=None,
                         has_breakfast=False,
                         review_score=r_score

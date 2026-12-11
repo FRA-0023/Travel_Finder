@@ -1,11 +1,20 @@
 {
   "managed": [
-    "gnn-recommender-systems",
+    "impeccable-design",
+    "api-and-interface-design",
     "testing-strategy",
+    "observability-and-instrumentation",
+    "debugging-and-error-recovery",
     "architecture-design",
+    "gnn-recommender-systems",
     "cloud-and-distributed-architecture",
-    "solid-principles",
+    "performance-optimization",
+    "python-standards",
     "master-hexagonal-architecture",
-    "docker-compose-patterns"
+    "ponytail-heuristic",
+    "solid-principles",
+    "docker-compose-patterns",
+    "coding-architecture",
+    "frontend-ux-excellence"
   ]
 }

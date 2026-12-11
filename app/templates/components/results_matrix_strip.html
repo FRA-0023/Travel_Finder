@@ -1,0 +1,30 @@
+                        <span class="text-zinc-500 font-semibold" x-text="t('depTimeRitorno') + ':'">Orario Ritorno:</span>
+                        <div class="flex items-center gap-1 bg-zinc-900 p-0.5 rounded-lg border border-zinc-800">
+                            <button type="button" @click="filterTimeSlotReturn = 'ALL'" :class="filterTimeSlotReturn === 'ALL' ? 'bg-zinc-700 text-white font-bold' : 'text-zinc-400 hover:text-zinc-200'" class="px-2 py-0.5 rounded transition-all text-[11px]" x-text="t('timeAll')">Tutti</button>
+                            <button type="button" @click="filterTimeSlotReturn = 'MORNING'" :class="filterTimeSlotReturn === 'MORNING' ? 'bg-indigo-600 text-white font-bold' : 'text-zinc-400 hover:text-zinc-200'" class="px-2 py-0.5 rounded transition-all text-[11px]" x-text="t('timeMorning')">Mattina (06-12)</button>
+                            <button type="button" @click="filterTimeSlotReturn = 'AFTERNOON'" :class="filterTimeSlotReturn === 'AFTERNOON' ? 'bg-indigo-600 text-white font-bold' : 'text-zinc-400 hover:text-zinc-200'" class="px-2 py-0.5 rounded transition-all text-[11px]" x-text="t('timeAfternoon')">Pomeriggio (12-18)</button>
+                            <button type="button" @click="filterTimeSlotReturn = 'EVENING'" :class="filterTimeSlotReturn === 'EVENING' ? 'bg-indigo-600 text-white font-bold' : 'text-zinc-400 hover:text-zinc-200'" class="px-2 py-0.5 rounded transition-all text-[11px]" x-text="t('timeEvening')">Sera (18-24)</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Departure Airport Filter (shown if > 1 airport detected in results) -->
+                <div x-show="availableAirports.length > 1" class="flex items-center gap-1.5">
+                    <span class="text-zinc-500 font-semibold" x-text="t('airportLabel') + ':'">Scalo:</span>
+                    <div class="flex items-center gap-1 bg-zinc-900 p-0.5 rounded-lg border border-zinc-800">
+                        <button type="button" @click="filterAirport = 'ALL'" :class="filterAirport === 'ALL' ? 'bg-zinc-700 text-white font-bold' : 'text-zinc-400 hover:text-zinc-200'" class="px-2 py-0.5 rounded transition-all text-[11px]" x-text="t('timeAll')">Tutti</button>
+                        <template x-for="apt in availableAirports" :key="apt">
+                            <button type="button" @click="filterAirport = apt" :class="filterAirport === apt ? 'bg-blue-600 text-white font-bold' : 'text-zinc-400 hover:text-zinc-200'" class="px-2 py-0.5 rounded transition-all text-[11px]" x-text="apt"></button>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- Discreet CSV Export Button -->
+                <div class="ml-auto">
+                    <button type="button" @click="exportCSV()" class="flex items-center gap-1.5 px-2.5 py-1 text-[11px] text-zinc-400 hover:text-zinc-200 bg-zinc-900 hover:bg-zinc-800 rounded-lg border border-zinc-800 transition-colors cursor-pointer" :title="t('exportCsvTitle')">
+                        <svg class="w-3.5 h-3.5 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                        <span x-text="t('exportCsv')">Esporta CSV</span>
+                    </button>
+                </div>
+            </div>
+

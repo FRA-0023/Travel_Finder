@@ -1,6 +1,6 @@
-import pytest
 import asyncio
 import httpx
+from datetime import datetime
 from app.main import app, generate_combined_packages
 from app.models import SearchQuery, TravelDeal
 
@@ -8,56 +8,63 @@ def run_async(coro):
     return asyncio.run(coro)
 
 def test_search_flight_only():
+    from unittest.mock import patch
+
     async def _test():
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
-            payload = {
-                "mode": "FLIGHT_ONLY",
-                "origin": "MXP",
-                "destination": "JFK",
-                "date_from": "2026-10-15"
-            }
-            response = await client.post("/api/v1/search/", json=payload)
-            assert response.status_code == 200
-            data = response.json()
-            assert "deals" in data
-            assert isinstance(data["deals"], list)
-            assert "cached" in data
-            if data["deals"]:
-                d = data["deals"][0]
-                assert "price_eur" in d
-                assert "provider" in d
-                assert d["deal_type"] == "flight"
+        with patch("app.adapters.flights.settings.rapidapi_key", ""):
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+                payload = {
+                    "mode": "FLIGHT_ONLY",
+                    "origin": "MXP",
+                    "destination": "JFK",
+                    "date_from": "2026-10-15"
+                }
+                response = await client.post("/api/v1/search/", json=payload)
+                assert response.status_code == 200
+                data = response.json()
+                assert "deals" in data
+                assert isinstance(data["deals"], list)
+                assert "cached" in data
+                if data["deals"]:
+                    d = data["deals"][0]
+                    assert "price_eur" in d
+                    assert "provider" in d
+                    assert d["deal_type"] == "flight"
     run_async(_test())
 
 def test_search_accommodation_with_advanced_filters():
+    from unittest.mock import AsyncMock, patch
+
     async def _test():
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
-            payload = {
-                "mode": "ACCOMMODATION_ONLY",
-                "origin": "MXP",
-                "destination": "BGY",
-                "hotel_city": "Bergamo",
-                "date_from": "2026-10-15",
-                "nights": 2,
-                "adults": 2,
-                "rooms": 1,
-                "min_stars": 4,
-                "max_distance_km": 3.0,
-                "breakfast_included": True,
-                "bed_type": "double",
-                "facilities": ["wifi", "parking"]
-            }
-            response = await client.post("/api/v1/search/", json=payload)
-            assert response.status_code == 200
-            data = response.json()
-            assert "deals" in data
-            assert isinstance(data["deals"], list)
-            for d in data["deals"]:
-                assert d["deal_type"] == "accommodation"
-                if d.get("distance_to_center_km") is not None:
-                    assert d["distance_to_center_km"] <= 3.0
-                if d.get("has_breakfast") is not None:
-                    assert d["has_breakfast"] is True
+        with patch("app.adapters.accommodations.settings.rapidapi_key", ""), \
+             patch("app.main.accommodation_adapter.fetch_airbnb", new=AsyncMock(return_value=[])):
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+                payload = {
+                    "mode": "ACCOMMODATION_ONLY",
+                    "origin": "MXP",
+                    "destination": "BGY",
+                    "hotel_city": "Bergamo",
+                    "date_from": "2026-10-15",
+                    "nights": 2,
+                    "adults": 2,
+                    "rooms": 1,
+                    "min_stars": 4,
+                    "max_distance_km": 3.0,
+                    "breakfast_included": True,
+                    "bed_type": "double",
+                    "facilities": ["wifi", "parking"]
+                }
+                response = await client.post("/api/v1/search/", json=payload)
+                assert response.status_code == 200
+                data = response.json()
+                assert "deals" in data
+                assert isinstance(data["deals"], list)
+                for d in data["deals"]:
+                    assert d["deal_type"] == "accommodation"
+                    if d.get("distance_to_center_km") is not None:
+                        assert d["distance_to_center_km"] <= 3.0
+                    if d.get("has_breakfast") is not None:
+                        assert d["has_breakfast"] is True
     run_async(_test())
 
 def test_pairing_algorithm_combined():
@@ -184,31 +191,35 @@ def test_build_airbnb_benchmark_link():
     assert "currency=EUR" in url
 
 def test_search_accommodation_multi_date_and_history():
+    from unittest.mock import AsyncMock, patch
+
     async def _test():
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
-            payload = {
-                "mode": "ACCOMMODATION_ONLY",
-                "hotel_city": "Bergamo",
-                "date_from": "2026-10-15",
-                "date_to": "2026-10-17",
-                "nights": 2,
-                "adults": 2,
-                "rooms": 1
-            }
-            res = await client.post("/api/v1/search/", json=payload)
-            assert res.status_code == 200
-            data = res.json()
-            assert "deals" in data
-            
-            # Check history recorded the search
-            hist_res = await client.get("/api/v1/history/")
-            assert hist_res.status_code == 200
-            hist = hist_res.json().get("history", [])
-            assert len(hist) > 0
-            latest = hist[0]
-            assert latest["query"]["hotel_city"] == "Bergamo"
-            assert latest["query"]["date_from"] == "2026-10-15"
-            assert latest["query"]["date_to"] == "2026-10-17"
+        with patch("app.adapters.accommodations.settings.rapidapi_key", ""), \
+             patch("app.main.accommodation_adapter.fetch_airbnb", new=AsyncMock(return_value=[])):
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+                payload = {
+                    "mode": "ACCOMMODATION_ONLY",
+                    "hotel_city": "Bergamo",
+                    "date_from": "2026-10-15",
+                    "date_to": "2026-10-17",
+                    "nights": 2,
+                    "adults": 2,
+                    "rooms": 1
+                }
+                res = await client.post("/api/v1/search/", json=payload)
+                assert res.status_code == 200
+                data = res.json()
+                assert "deals" in data
+
+                # Check history recorded the search
+                hist_res = await client.get("/api/v1/history/")
+                assert hist_res.status_code == 200
+                hist = hist_res.json().get("history", [])
+                assert len(hist) > 0
+                latest = hist[0]
+                assert latest["query"]["hotel_city"] == "Bergamo"
+                assert latest["query"]["date_from"] == "2026-10-15"
+                assert latest["query"]["date_to"] == "2026-10-17"
     run_async(_test())
 
 def test_history_deduplication_and_mode_filtering():
@@ -398,7 +409,7 @@ def test_location_service_redis_caching():
 
 
 def test_geo_arbitrage_vpn_selection():
-    from app.adapters.flights import build_direct_airline_link, POS_CONFIG, AIRPORT_TO_COUNTRY
+    from app.adapters.flights import build_direct_airline_link
     from app.models import SearchQuery
     from unittest.mock import patch
 
@@ -682,5 +693,312 @@ def test_arbitrage_combined_packages_airbnb_vs_booking():
     assert second_pkg.package_details["hotel_name"] == "Grand Hotel Bergamo"
     assert second_pkg.package_details["accommodation_provider"] == "Booking"
     assert second_pkg.package_details["hotel_link"] == "https://booking.com/hotel101"
+
+def test_dual_range_expansion_and_pairing():
+    # ARCHITETTURA: Verifica che la modalità doppia fascia generi SOLO le combinazioni
+    # nell'intervallo di andata (10-12) e ritorno (20-22), azzerando le date indesiderate.
+    from app.services.matrix import expand_atomic_queries, pair_round_trip_flights
+    query = SearchQuery(
+        mode="FLIGHT_ONLY",
+        trip_type="ROUND_TRIP",
+        origin="MXP",
+        destination="JFK",
+        date_from="2026-10-10",
+        date_from_end="2026-10-12",
+        date_to="2026-10-20",
+        date_to_end="2026-10-22",
+        flexible_dates=True
+    )
+    atomic = expand_atomic_queries(query)
+    # 3 outbound dates (10, 11, 12) * 3 return dates (20, 21, 22) = 9 combinations
+    assert len(atomic) == 9
+    for q in atomic:
+        assert q.date_from in ["2026-10-10", "2026-10-11", "2026-10-12"]
+        assert q.date_to in ["2026-10-20", "2026-10-21", "2026-10-22"]
+        expected_nights = (datetime.strptime(q.date_to, "%Y-%m-%d") - datetime.strptime(q.date_from, "%Y-%m-%d")).days
+        assert q.nights == expected_nights
+
+    # Test dynamic pairing
+    outbound = [
+        TravelDeal(
+            id="OUT_10", provider="Ryanair", deal_type="flight", matrix_context="2026-10-10 | MXP -> JFK",
+            price_eur=100.0, flight_number="FR1", deep_link="link1"
+        ),
+        TravelDeal(
+            id="OUT_11", provider="Ryanair", deal_type="flight", matrix_context="2026-10-11 | MXP -> JFK",
+            price_eur=110.0, flight_number="FR2", deep_link="link2"
+        )
+    ]
+    returns = [
+        TravelDeal(
+            id="RET_20", provider="Ryanair", deal_type="flight", matrix_context="2026-10-20 | JFK -> MXP",
+            price_eur=120.0, flight_number="FR3", deep_link="link3"
+        ),
+        TravelDeal(
+            id="RET_21", provider="Ryanair", deal_type="flight", matrix_context="2026-10-21 | JFK -> MXP",
+            price_eur=130.0, flight_number="FR4", deep_link="link4"
+        )
+    ]
+    paired = pair_round_trip_flights(outbound, returns, query)
+    assert len(paired) == 4
+    # All paired deals must have trip_type="round_trip" and nights between 9 and 11
+    for p in paired:
+        assert p.trip_type == "round_trip"
+        assert p.package_details["nights"] in [9, 10, 11]
+
+def test_dual_range_api_endpoint():
+    async def _test():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            payload = {
+                "mode": "FLIGHT_ONLY",
+                "trip_type": "ROUND_TRIP",
+                "origin": "BGY",
+                "destination": "STN",
+                "date_from": "2026-11-10",
+                "date_from_end": "2026-11-11",
+                "date_to": "2026-11-20",
+                "date_to_end": "2026-11-21",
+                "flexible_dates": True
+            }
+            res = await client.post("/api/v1/search/", json=payload)
+            assert res.status_code == 200
+            data = res.json()
+            assert "deals" in data
+            assert isinstance(data["deals"], list)
+    run_async(_test())
+
+def test_dual_range_validation_errors():
+    async def _test():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            # 1. date_from_end < date_from -> 422
+            p1 = {
+                "mode": "FLIGHT_ONLY",
+                "date_from": "2026-10-15",
+                "date_from_end": "2026-10-10",
+            }
+            res1 = await client.post("/api/v1/search/", json=p1)
+            assert res1.status_code == 422
+
+            # 2. date_to_end < date_to -> 422
+            p2 = {
+                "mode": "FLIGHT_ONLY",
+                "date_from": "2026-10-10",
+                "date_to": "2026-10-25",
+                "date_to_end": "2026-10-20",
+            }
+            res2 = await client.post("/api/v1/search/", json=p2)
+            assert res2.status_code == 422
+    run_async(_test())
+
+def test_jinja2_template_rendering_and_assets():
+    # ARCHITETTURA: Verifica che la composizione dei template parziali Jinja2
+    # e gli asset statici modulari (CSS/JS) rispondano con status 200 OK
+    async def _test():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            res = await client.get("/")
+            assert res.status_code == 200
+            html = res.text
+            assert "Travel Matrix Engine" in html
+            assert "x-data=\"travelApp()\"" in html
+            assert "/static/css/custom.css" in html
+            assert "/static/js/app.js" in html
+
+            for asset in ["/static/css/custom.css", "/static/js/date-utils.js", "/static/js/i18n.js", "/static/js/app.js"]:
+                res_asset = await client.get(asset)
+                assert res_asset.status_code == 200, f"Asset {asset} must be served with 200 OK"
+    run_async(_test())
+
+
+def test_calculate_urban_distance_and_circuity():
+    from app.services.locations import calculate_urban_distance_km
+
+    # Distanza tra Piazza Dam ad Amsterdam (52.3731, 4.8926) e un punto a ~1 km in linea d'aria
+    # Senza fattore di circuità (circuity_factor=1.0)
+    haversine = calculate_urban_distance_km(52.3731, 4.8926, 52.36448, 4.85621, circuity_factor=1.0)
+    # Con fattore di circuità (+15%, circuity_factor=1.15)
+    urban_dist = calculate_urban_distance_km(52.3731, 4.8926, 52.36448, 4.85621, circuity_factor=1.15)
+
+    assert round(urban_dist, 4) == round(haversine * 1.15, 4)
+    assert urban_dist > haversine
+
+
+def test_resolve_city_center_coordinates():
+    from app.services.locations import resolve_city_center_coordinates
+
+    async def _test():
+        # Test lookup immediato per Amsterdam
+        lat, lng = await resolve_city_center_coordinates("Amsterdam")
+        assert lat == 52.3731
+        assert lng == 4.8926
+
+        # Test lookup case-insensitive per Parigi
+        lat_p, lng_p = await resolve_city_center_coordinates("PARIS")
+        assert lat_p == 48.8566
+        assert lng_p == 2.3522
+    run_async(_test())
+
+
+def test_airbnb_max_distance_filtering():
+    from app.adapters.accommodations import AccommodationAdapter
+    import base64
+    import json
+    from unittest.mock import AsyncMock, patch, MagicMock
+
+    adapter = AccommodationAdapter()
+    q_filtered = SearchQuery(
+        mode="ACCOMMODATION_ONLY",
+        destination="AMS",
+        hotel_city="Amsterdam",
+        date_from="2026-11-20",
+        nights=2,
+        adults=1,
+        max_distance_km=3.0
+    )
+
+    id_central = base64.b64encode(b"DemandStayListing:111111").decode()
+    id_far = base64.b64encode(b"DemandStayListing:222222").decode()
+    id_very_far = base64.b64encode(b"DemandStayListing:333333").decode()
+
+    # Listing 1: Centrale (< 1 km da Piazza Dam)
+    item_central = {
+        "demandStayListing": {
+            "id": id_central,
+            "location": {"coordinate": {"latitude": 52.3704, "longitude": 4.8950}}
+        },
+        "nameLocalized": {"localizedStringWithTranslationPreference": "Appartamento Dam Square"},
+        "structuredDisplayPrice": {"primaryLine": {"price": "150 € in totale"}},
+        "avgRatingLocalized": "4,90 (50)"
+    }
+    # Listing 2: Periferico (~4.8 km con circuity factor 1.15 -> oltre il limite di 3 km)
+    item_far = {
+        "demandStayListing": {
+            "id": id_far,
+            "location": {"coordinate": {"latitude": 52.3855, "longitude": 4.8346}}
+        },
+        "nameLocalized": {"localizedStringWithTranslationPreference": "Hotel Periferico Amsterdam Ovest"},
+        "structuredDisplayPrice": {"primaryLine": {"price": "110 € in totale"}},
+        "avgRatingLocalized": "4,70 (20)"
+    }
+    # Listing 3: Fuori città (17 km -> Alloggi vicino ad Amsterdam)
+    item_very_far = {
+        "demandStayListing": {
+            "id": id_very_far,
+            "location": {"coordinate": {"latitude": 52.3000, "longitude": 4.7500}}
+        },
+        "nameLocalized": {"localizedStringWithTranslationPreference": "Alloggio vicino ad Amsterdam a 17km"},
+        "structuredDisplayPrice": {"primaryLine": {"price": "80 € in totale"}},
+        "avgRatingLocalized": "4,50 (10)"
+    }
+
+    mock_payload = {
+        "niobeClientData": [
+            [
+                "StaysSearch:{}",
+                {
+                    "data": {
+                        "presentation": {
+                            "staysSearch": {
+                                "results": {
+                                    "searchResults": [item_central, item_far, item_very_far]
+                                }
+                            }
+                        }
+                    }
+                }
+            ]
+        ]
+    }
+
+    mock_html = f'<html><head><script id="data-deferred-state-0">{json.dumps(mock_payload)}</script></head><body></body></html>'
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.text = mock_html
+
+    mock_session = AsyncMock()
+    mock_session.get.return_value = mock_resp
+    mock_session.__aenter__.return_value = mock_session
+    mock_session.__aexit__.return_value = None
+
+    async def _test():
+        with patch("app.adapters.accommodations.AsyncSession", return_value=mock_session):
+            deals = await adapter.fetch_airbnb(q_filtered, redis_client=None)
+            # Solo l'annuncio centrale (< 3km) deve sopravvivere; i due periferici devono essere scartati
+            assert len(deals) == 1
+            assert deals[0].accommodation_name == "Appartamento Dam Square"
+            assert deals[0].distance_to_center_km is not None
+            assert deals[0].distance_to_center_km <= 3.0
+    run_async(_test())
+
+
+def test_legacy_ui_redirect():
+    async def _test():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            for path in ("/ui", "/ui/"):
+                res = await client.get(path, follow_redirects=False)
+                assert res.status_code == 307
+                assert res.headers.get("location") == "/"
+    run_async(_test())
+
+
+def test_search_query_numeric_bounds():
+    async def _test():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            for invalid_field in ({"adults": 0}, {"nights": 0}, {"rooms": 0}):
+                payload = {
+                    "mode": "FLIGHT_ONLY",
+                    "origin": "MXP",
+                    "destination": "JFK",
+                    "date_from": "2026-10-15",
+                    **invalid_field,
+                }
+                res = await client.post("/api/v1/search/", json=payload)
+                assert res.status_code == 422
+    run_async(_test())
+
+
+def test_booking_adapter_parsing_and_context():
+    from unittest.mock import AsyncMock, MagicMock, patch
+    from app.adapters.accommodations import AccommodationAdapter
+
+    loc_resp = MagicMock()
+    loc_resp.raise_for_status = MagicMock()
+    loc_resp.json.return_value = [{"dest_id": "-1111", "dest_type": "city", "latitude": 45.69, "longitude": 9.67}]
+
+    hotel_resp = MagicMock()
+    hotel_resp.raise_for_status = MagicMock()
+    hotel_resp.json.return_value = {
+        "result": [
+            {
+                "hotel_id": 999,
+                "hotel_name": "Hotel Test Bergamo",
+                "min_total_price": 180.0,
+                "distance_to_cc": 0.9,
+                "class": 4,
+                "review_score": 8.7,
+                "hotel_include_breakfast": 1,
+                "url": "https://www.booking.com/hotel/it/test.html",
+            }
+        ]
+    }
+
+    mock_session = AsyncMock()
+    mock_session.get.side_effect = [loc_resp, hotel_resp]
+    mock_session.__aenter__.return_value = mock_session
+    mock_session.__aexit__.return_value = None
+
+    adapter = AccommodationAdapter()
+    q = SearchQuery(mode="ACCOMMODATION_ONLY", hotel_city="Bergamo", date_from="2026-10-15", nights=2, adults=2)
+
+    async def _test():
+        with patch("app.adapters.accommodations.settings.rapidapi_key", "dummy-key"), \
+             patch("app.adapters.accommodations.AsyncSession", return_value=mock_session):
+            deals = await adapter.fetch_booking(q, redis_client=None)
+            assert len(deals) == 1
+            assert deals[0].accommodation_name == "Hotel Test Bergamo"
+            assert "Bergamo (2N)" in (deals[0].matrix_context or "")
+            assert "Breakfast" in (deals[0].matrix_context or "")
+    run_async(_test())
+
+
 
 

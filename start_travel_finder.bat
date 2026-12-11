@@ -94,15 +94,15 @@ if not defined CHROME_BIN if exist "%LOCALAPPDATA%\Google\Chrome\Application\chr
 
 if defined CHROME_BIN (
     echo Avvio eseguibile: "%CHROME_BIN%"
-    start "" "%CHROME_BIN%" "http://localhost:8000/ui/"
+    start "" "%CHROME_BIN%" "http://localhost:8000/"
 ) else (
     echo Google Chrome non trovato in percorsi noti, avvio con browser predefinito...
-    powershell -NoProfile -Command "Start-Process 'http://localhost:8000/ui/'"
+    powershell -NoProfile -Command "Start-Process 'http://localhost:8000/'"
 )
 
 echo.
 echo =======================================================
-echo  Travel Finder e ora attivo su http://localhost:8000/ui/
+echo  Travel Finder e ora attivo su http://localhost:8000/
 echo =======================================================
 ping -n 3 127.0.0.1 >nul
 exit

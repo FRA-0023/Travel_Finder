@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto p-4 sm:p-6 md:p-8 relative z-10" x-data="travelApp()" x-init="initApp()">
+    
+    <!-- Header & Top Context Bar -->
+    {% include "components/header.html" %}
+
+    <!-- Collapsible Search History Drawer -->
+    {% include "components/history_drawer.html" %}
+
+    <!-- Main Dashboard Card -->
+    <div class="glass-panel rounded-2xl shadow-2xl p-4 sm:p-6 mb-6">
+        
+        <!-- Segmented Mode Selection -->
+        {% include "components/search_tabs.html" %}
+
+        <!-- Main Inputs 3-Column Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-6">
+            {% include "components/form_destinations.html" %}
+            {% include "components/form_dates_calendar.html" %}
+            {% include "components/form_specs_budget.html" %}
+        </div>
+
+        <!-- Global Optimization & Filter Strip -->
+        <div class="mt-6 pt-4 border-t border-zinc-800/80 space-y-3.5">
+            {% include "components/form_filters_advanced.html" %}
+            {% include "components/form_actions.html" %}
+        </div>
+    </div>
+
+    <!-- Skeleton Loader & Actionable Error Banner -->
+    {% include "components/loader_and_error.html" %}
+
+    <!-- Results Output Section (Desktop Table + Mobile Cards) -->
+    <div class="glass-panel rounded-2xl shadow-xl overflow-hidden mb-6" x-show="!loading && results !== null" x-cloak x-transition.opacity>
+        {% include "components/results_meta.html" %}
+        {% include "components/results_quick_filters.html" %}
+        {% include "components/results_arbitrage.html" %}
+        {% include "components/results_table.html" %}
+        {% include "components/results_cards.html" %}
+        {% include "components/results_empty.html" %}
+    </div>
+
+</div>
+{% endblock %}

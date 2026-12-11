@@ -1,0 +1,98 @@
+        <!-- Collapsible Search History Drawer / Quick-Chips Bar -->
+        <div x-show="showHistory" x-collapse x-cloak class="mb-4 glass-panel rounded-2xl p-4 border border-zinc-800/90 shadow-2xl">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-3 pb-2 border-b border-zinc-800/80">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-2">
+                    <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <span x-text="t('recentSearches')">Ricerche Precedenti nel Database</span>
+                </h3>
+                <div class="flex items-center gap-3">
+                    <button @click="clearHistory()" x-show="historyList.length > 0" class="text-[11px] text-rose-400 hover:text-rose-300 hover:underline flex items-center gap-1">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        <span x-text="t('clearHistory')">Svuota cronologia</span>
+                    </button>
+                    <button @click="showHistory = false" class="text-zinc-500 hover:text-zinc-300 text-sm px-1.5 py-0.5 rounded hover:bg-zinc-800">✕</button>
+                </div>
+            </div>
+
+            <!-- Mode Filter Tabs for History -->
+            <div class="flex flex-wrap items-center gap-1.5 mb-3.5 bg-zinc-950/70 p-1 rounded-xl border border-zinc-800/80 text-xs">
+                <button type="button" @click="historyTab = 'AUTO'"
+                        :class="historyTab === 'AUTO' ? 'bg-blue-600 text-white shadow font-bold' : 'text-zinc-400 hover:text-zinc-200'"
+                        class="px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5">
+                    <span x-text="t('activeMode')">Modalità Corrente</span>
+                    <span class="text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold"
+                          :class="historyTab === 'AUTO' ? 'bg-blue-800/90 text-white' : 'bg-zinc-800 text-zinc-400'"
+                          x-text="currentModeHistoryCount"></span>
+                </button>
+                <button type="button" @click="historyTab = 'FLIGHT_ONLY'"
+                        :class="historyTab === 'FLIGHT_ONLY' ? 'bg-indigo-600 text-white shadow font-bold' : 'text-zinc-400 hover:text-zinc-200'"
+                        class="px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5">
+                    <span x-text="t('flightOnly')">Solo Voli</span>
+                    <span class="text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold"
+                          :class="historyTab === 'FLIGHT_ONLY' ? 'bg-indigo-800/90 text-white' : 'bg-zinc-800 text-zinc-400'"
+                          x-text="countHistoryFor('FLIGHT_ONLY')"></span>
+                </button>
+                <button type="button" @click="historyTab = 'ACCOMMODATION_ONLY'"
+                        :class="historyTab === 'ACCOMMODATION_ONLY' ? 'bg-emerald-600 text-white shadow font-bold' : 'text-zinc-400 hover:text-zinc-200'"
+                        class="px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5">
+                    <span x-text="t('accommodationOnly')">Solo Alloggi</span>
+                    <span class="text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold"
+                          :class="historyTab === 'ACCOMMODATION_ONLY' ? 'bg-emerald-800/90 text-white' : 'bg-zinc-800 text-zinc-400'"
+                          x-text="countHistoryFor('ACCOMMODATION_ONLY')"></span>
+                </button>
+                <button type="button" @click="historyTab = 'COMBINED'"
+                        :class="historyTab === 'COMBINED' ? 'bg-blue-600 text-white shadow font-bold' : 'text-zinc-400 hover:text-zinc-200'"
+                        class="px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5">
+                    <span x-text="t('smartPairing')">Smart Pairing</span>
+                    <span class="text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold"
+                          :class="historyTab === 'COMBINED' ? 'bg-blue-800/90 text-white' : 'bg-zinc-800 text-zinc-400'"
+                          x-text="countHistoryFor('COMBINED')"></span>
+                </button>
+                <button type="button" @click="historyTab = 'ALL'"
+                        :class="historyTab === 'ALL' ? 'bg-zinc-800 text-white shadow font-bold' : 'text-zinc-400 hover:text-zinc-200'"
+                        class="px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 sm:ml-auto">
+                    <span x-text="t('allHistory')">Tutte</span>
+                    <span class="text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold"
+                          :class="historyTab === 'ALL' ? 'bg-zinc-700 text-white' : 'bg-zinc-800 text-zinc-400'"
+                          x-text="historyList.length"></span>
+                </button>
+            </div>
+            
+            <div x-show="loadingHistory" class="text-xs text-zinc-500 py-4 text-center" x-text="t('loadingHistory')">Caricamento cronologia da Redis...</div>
+            <div x-show="!loadingHistory && filteredHistoryList.length === 0" class="text-xs text-zinc-400 py-6 text-center space-y-2">
+                <p x-text="getEmptyHistoryMessage()"></p>
+                <button x-show="activeHistoryTab !== 'ALL' && historyList.length > 0" 
+                        type="button" @click="historyTab = 'ALL'"
+                        class="inline-flex items-center gap-1 text-[11px] text-blue-400 hover:text-blue-300 font-semibold underline cursor-pointer">
+                    <span x-text="t('showAllHistory')">Mostra tutte le ricerche nel database</span>
+                    <span x-text="'(' + historyList.length + ')'"></span>
+                </button>
+            </div>
+            
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 max-h-64 overflow-y-auto pr-1">
+                <template x-for="item in filteredHistoryList" :key="item.id">
+                    <div @click="applyHistoryItem(item)" 
+                         class="p-3 rounded-xl bg-zinc-950/60 hover:bg-zinc-900 border border-zinc-800/80 hover:border-blue-500/50 cursor-pointer transition-all group shadow-sm">
+                        <div class="flex justify-between items-start gap-1">
+                            <div class="flex items-center gap-1">
+                                <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded uppercase font-mono tracking-wider"
+                                      :class="item.query.mode === 'COMBINED' ? 'bg-blue-950/80 text-blue-300 border border-blue-800/50' : (item.query.mode === 'FLIGHT_ONLY' ? 'bg-indigo-950/80 text-indigo-300 border border-indigo-800/50' : 'bg-emerald-950/80 text-emerald-300 border border-emerald-800/50')"
+                                      x-text="item.query.mode === 'COMBINED' ? 'SMART' : (item.query.mode === 'FLIGHT_ONLY' ? 'VOLI' : 'HOTEL')">
+                                </span>
+                                <span x-show="item.query.vpn_country && item.query.vpn_country !== 'IT'" class="text-[9px] font-extrabold px-1 py-0.2 rounded uppercase font-mono bg-indigo-950/80 text-indigo-300 border border-indigo-800/50" x-text="'VPN ' + item.query.vpn_country"></span>
+                            </div>
+                            <span class="text-[10px] text-zinc-500 font-mono-num" x-text="formatTimestamp(item.timestamp)"></span>
+                        </div>
+                        <div class="text-xs font-bold text-zinc-200 mt-1.5 group-hover:text-blue-300 transition-colors flex items-center gap-1">
+                            <span x-text="item.query.origin || 'Any'"></span>
+                            <span class="text-zinc-500 font-normal">➔</span>
+                            <span x-text="item.query.destination || item.query.hotel_city"></span>
+                        </div>
+                        <div class="flex justify-between items-center text-[11px] text-zinc-400 mt-1.5 font-mono-num pt-1 border-t border-zinc-900">
+                            <span x-text="item.query.date_from + (item.query.date_to ? ' ➔ ' + item.query.date_to : '')"></span>
+                            <span x-show="item.best_price" class="text-emerald-400 font-bold" x-text="item.best_price ? ('€' + Number(item.best_price).toFixed(2)) : ''"></span>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>

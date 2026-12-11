@@ -3,7 +3,18 @@ from app.config import settings
 from app.services.quota import increment_quota
 from datetime import datetime, timedelta
 import asyncio
+import json
+from contextlib import asynccontextmanager
 from curl_cffi.requests import AsyncSession
+
+
+@asynccontextmanager
+async def _use_or_create_session(http_session: AsyncSession | None = None):
+    if http_session is not None:
+        yield http_session
+    else:
+        async with AsyncSession(impersonate="chrome110") as local_session:
+            yield local_session
 
 KNOWN_METRO_CODES = {"MIL", "ROM", "LON", "PAR", "NYC", "BER", "WAS", "CHI", "TYO", "STO", "MOW", "RIO", "SAO", "BUE"}
 
@@ -50,6 +61,13 @@ AIRPORT_TO_COUNTRY = {
     "NAP": "IT", "VCE": "IT", "BLQ": "IT", "CTA": "IT", "PMO": "IT", "BRI": "IT", "TRN": "IT"
 }
 
+BOOKING_VALID_LOCALES = {
+    'en-gb', 'en-us', 'de', 'nl', 'fr', 'es', 'es-ar', 'es-mx', 'ca', 'it',
+    'pt-pt', 'pt-br', 'no', 'fi', 'sv', 'da', 'cs', 'hu', 'ro', 'ja', 'zh-cn',
+    'zh-tw', 'pl', 'el', 'ru', 'tr', 'bg', 'ar', 'ko', 'he', 'lv', 'uk', 'id',
+    'ms', 'th', 'et', 'hr', 'lt', 'sk', 'sr', 'sl', 'vi', 'tl', 'is'
+}
+
 POS_CONFIG = {
     "IT": {"locale": "it", "gl": "it", "hl": "it", "name": "Italia", "flag": "🇮🇹", "market_ryanair": "it/it", "market_easyjet": "it", "market_wizz": "it-it"},
     "US": {"locale": "en-us", "gl": "us", "hl": "en", "name": "Stati Uniti", "flag": "🇺🇸", "market_ryanair": "gb/en", "market_easyjet": "en", "market_wizz": "en-gb"},
@@ -58,13 +76,13 @@ POS_CONFIG = {
     "PL": {"locale": "pl", "gl": "pl", "hl": "pl", "name": "Polonia", "flag": "🇵🇱", "market_ryanair": "pl/pl", "market_easyjet": "en", "market_wizz": "pl-pl"},
     "DE": {"locale": "de", "gl": "de", "hl": "de", "name": "Germania", "flag": "🇩🇪", "market_ryanair": "de/de", "market_easyjet": "de", "market_wizz": "de-de"},
     "FR": {"locale": "fr", "gl": "fr", "hl": "fr", "name": "Francia", "flag": "🇫🇷", "market_ryanair": "fr/fr", "market_easyjet": "fr", "market_wizz": "fr-fr"},
-    "BE": {"locale": "fr-be", "gl": "be", "hl": "fr", "name": "Belgio", "flag": "🇧🇪", "market_ryanair": "fr/be", "market_easyjet": "fr", "market_wizz": "en-gb"},
-    "NL": {"locale": "nl-nl", "gl": "nl", "hl": "nl", "name": "Paesi Bassi", "flag": "🇳🇱", "market_ryanair": "nl/nl", "market_easyjet": "nl", "market_wizz": "en-gb"},
-    "AT": {"locale": "de-at", "gl": "at", "hl": "de", "name": "Austria", "flag": "🇦🇹", "market_ryanair": "de/at", "market_easyjet": "de", "market_wizz": "de-de"},
-    "CH": {"locale": "de-ch", "gl": "ch", "hl": "de", "name": "Svizzera", "flag": "🇨🇭", "market_ryanair": "de/ch", "market_easyjet": "de", "market_wizz": "de-de"},
-    "IE": {"locale": "en-ie", "gl": "ie", "hl": "en", "name": "Irlanda", "flag": "🇮🇪", "market_ryanair": "en/ie", "market_easyjet": "en", "market_wizz": "en-gb"},
-    "GR": {"locale": "el-gr", "gl": "gr", "hl": "el", "name": "Grecia", "flag": "🇬🇷", "market_ryanair": "el/gr", "market_easyjet": "en", "market_wizz": "en-gb"},
-    "RO": {"locale": "ro-ro", "gl": "ro", "hl": "ro", "name": "Romania", "flag": "🇷🇴", "market_ryanair": "ro/ro", "market_easyjet": "en", "market_wizz": "en-gb"},
+    "BE": {"locale": "fr", "gl": "be", "hl": "fr", "name": "Belgio", "flag": "🇧🇪", "market_ryanair": "fr/be", "market_easyjet": "fr", "market_wizz": "en-gb"},
+    "NL": {"locale": "nl", "gl": "nl", "hl": "nl", "name": "Paesi Bassi", "flag": "🇳🇱", "market_ryanair": "nl/nl", "market_easyjet": "nl", "market_wizz": "en-gb"},
+    "AT": {"locale": "de", "gl": "at", "hl": "de", "name": "Austria", "flag": "🇦🇹", "market_ryanair": "de/at", "market_easyjet": "de", "market_wizz": "de-de"},
+    "CH": {"locale": "de", "gl": "ch", "hl": "de", "name": "Svizzera", "flag": "🇨🇭", "market_ryanair": "de/ch", "market_easyjet": "de", "market_wizz": "de-de"},
+    "IE": {"locale": "en-gb", "gl": "ie", "hl": "en", "name": "Irlanda", "flag": "🇮🇪", "market_ryanair": "en/ie", "market_easyjet": "en", "market_wizz": "en-gb"},
+    "GR": {"locale": "el", "gl": "gr", "hl": "el", "name": "Grecia", "flag": "🇬🇷", "market_ryanair": "el/gr", "market_easyjet": "en", "market_wizz": "en-gb"},
+    "RO": {"locale": "ro", "gl": "ro", "hl": "ro", "name": "Romania", "flag": "🇷🇴", "market_ryanair": "ro/ro", "market_easyjet": "en", "market_wizz": "en-gb"},
     "TR": {"locale": "tr", "gl": "tr", "hl": "tr", "name": "Turchia", "flag": "🇹🇷", "market_ryanair": "gb/en", "market_easyjet": "en", "market_wizz": "tr-tr"},
     "PT": {"locale": "pt-pt", "gl": "pt", "hl": "pt", "name": "Portogallo", "flag": "🇵🇹", "market_ryanair": "pt/pt", "market_easyjet": "pt", "market_wizz": "en-gb"}
 }
@@ -212,7 +230,8 @@ class FlightAdapter:
         destination: str,
         date_from: str,
         query: SearchQuery,
-        redis_client=None
+        redis_client=None,
+        http_session: AsyncSession | None = None,
     ) -> list[TravelDeal]:
         raw_vpn = getattr(query, "vpn_country", "AUTO") or "AUTO"
         
@@ -255,26 +274,45 @@ class FlightAdapter:
                 deep_link=build_direct_airline_link("Ryanair", o_clean, d_clean, date_from, query.adults, is_direct=True, vpn_country=active_vpn)
             )]
 
+        from_code = format_location_code(origin)
+        to_code = format_location_code(destination)
+        is_direct_requested = getattr(query, "direct_flights_only", True)
+        leg_cache_key = f"flight_leg:v2:{from_code}:{to_code}:{date_from}:A{query.adults}:D{1 if is_direct_requested else 0}:VPN{active_vpn}"
+
+        # ARCHITETTURA: Granular leg caching su Redis per singola tratta IATA, data e configurazione POS.
+        # TRADE-OFF: Un volo da A a B in data X è identico a prescindere dal ritorno o dalla durata del soggiorno.
+        # Il caching atomico della tratta neutralizza le chiamate API duplicate nelle ricerche a doppia fascia
+        # (es. 6 andate + 6 ritorni = 12 chiamate API invece di 72).
+        if redis_client:
+            try:
+                cached_leg = redis_client.get(leg_cache_key)
+                if cached_leg:
+                    raw_str = cached_leg.decode('utf-8') if isinstance(cached_leg, bytes) else cached_leg
+                    cached_data = json.loads(raw_str)
+                    cached_deals = [TravelDeal(**d) for d in cached_data]
+                    if query.max_price_eur:
+                        cached_deals = [d for d in cached_deals if d.price_eur <= query.max_price_eur]
+                    return cached_deals
+            except Exception as ce:
+                print(f"Error reading flight leg cache: {ce}")
+
         headers = {
             "X-RapidAPI-Key": settings.rapidapi_key,
             "X-RapidAPI-Host": settings.rapidapi_booking_host
         }
         
         try:
-            async with AsyncSession(impersonate="chrome110") as session:
+            async with _use_or_create_session(http_session) as session:
                 url = f"https://{settings.rapidapi_booking_host}/v1/flights/search"
-                
-                from_code = format_location_code(origin)
-                to_code = format_location_code(destination)
 
                 # Se l'utente richiede 'Voli Diretti (Anti-Scali)', ordiniamo con BEST (che privilegia i diretti)
                 # per evitare che Booking API esaurisca i risultati con voli a 1-2 scali.
                 # Se l'utente accetta anche scali, ordiniamo con CHEAPEST per estrarre la tariffa minima assoluta.
-                is_direct_requested = getattr(query, "direct_flights_only", True)
                 order_by_val = "BEST" if is_direct_requested else "CHEAPEST"
 
                 pos_info = POS_CONFIG.get(active_vpn, POS_CONFIG["IT"])
-                api_locale = pos_info["locale"]
+                cand_locale = pos_info.get("locale", "it")
+                api_locale = cand_locale if cand_locale in BOOKING_VALID_LOCALES else "it"
 
                 search_params = {
                     "depart_date": date_from,
@@ -289,7 +327,7 @@ class FlightAdapter:
                     "cabin_class": "ECONOMY"
                 }
                 
-                response = await session.get(url, params=search_params, headers=headers)
+                response = await session.get(url, params=search_params, headers=headers, timeout=15)
                 response.raise_for_status()
 
                 if redis_client:
@@ -329,7 +367,11 @@ class FlightAdapter:
 
                         stops_str = ""
                         if not is_direct:
-                            stop_airports = [l.get("arrivalAirport", {}).get("code") for l in legs[:-1] if l.get("arrivalAirport", {}).get("code")]
+                            stop_airports = [
+                                leg.get("arrivalAirport", {}).get("code")
+                                for leg in legs[:-1]
+                                if leg.get("arrivalAirport", {}).get("code")
+                            ]
                             stop_label = f" via {', '.join(stop_airports)}" if stop_airports else ""
                             stops_str = f" ({len(legs)-1} scalo{stop_label})"
                         
@@ -363,6 +405,16 @@ class FlightAdapter:
 
                     except Exception as ex:
                         print(f"Error parsing flight offer: {ex}")
+
+                # PERFORMANCE: Salva le tratte atomiche in Redis con TTL 24H per abbattere la latenza di ri-abbinamento
+                if redis_client and deals:
+                    try:
+                        serialized = json.dumps([d.model_dump() for d in deals])
+                        if hasattr(redis_client, 'setex'):
+                            redis_client.setex(leg_cache_key, 86400, serialized)
+                    except Exception as se:
+                        print(f"Redis leg save error: {se}")
+
                 return deals
         except Exception as e:
             # PERFORMANCE: Log dettagliato per diagnosticare parametri non conformi a Booking Flights (es. 400 Bad Request)
@@ -371,13 +423,19 @@ class FlightAdapter:
             print(f"Booking Flights API Error: {e}{detail}")
             return []
 
-    async def fetch_skyscanner(self, query: SearchQuery, redis_client=None) -> list[TravelDeal]:
+    async def fetch_skyscanner(
+        self,
+        query: SearchQuery,
+        redis_client=None,
+        http_session: AsyncSession | None = None,
+    ) -> list[TravelDeal]:
         outbound_deals = await self._fetch_single_leg(
             query.origin,
             query.destination,
             query.date_from,
             query,
-            redis_client=redis_client
+            redis_client=redis_client,
+            http_session=http_session,
         )
 
         if getattr(query, "trip_type", "ONEWAY") == "ROUND_TRIP":
@@ -393,7 +451,8 @@ class FlightAdapter:
                 query.origin,
                 ret_date,
                 query,
-                redis_client=redis_client
+                redis_client=redis_client,
+                http_session=http_session,
             )
             
             from app.services.matrix import pair_round_trip_flights

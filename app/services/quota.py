@@ -11,6 +11,8 @@ def get_current_month_key() -> str:
     return f"travel:rapidapi:monthly_usage:{now.strftime('%Y-%m')}"
 
 def ensure_quota_initialized(redis_client) -> int:
+    if redis_client is None:
+        return INITIAL_BASELINE
     key = get_current_month_key()
     val = redis_client.get(key)
     if val is None:
@@ -26,6 +28,8 @@ def ensure_quota_initialized(redis_client) -> int:
         return INITIAL_BASELINE
 
 def increment_quota(redis_client, count: int = 1) -> int:
+    if redis_client is None:
+        return INITIAL_BASELINE
     key = get_current_month_key()
     ensure_quota_initialized(redis_client)
     try:

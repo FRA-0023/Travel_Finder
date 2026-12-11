@@ -1,0 +1,63 @@
+                <!-- Column 1: Vectors & Hubs -->
+                <div class="lg:col-span-4 space-y-3.5 min-w-0">
+                    <h3 class="text-xs font-bold tracking-widest text-zinc-400 uppercase flex items-center">
+                        <span class="w-2.5 h-[2px] bg-blue-500 mr-2 rounded"></span> <span x-text="t('vectorsTitle')">Vettori & Destinazioni</span>
+                    </h3>
+                    
+                    <div x-show="query.mode !== 'ACCOMMODATION_ONLY'" x-collapse>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-xs font-semibold text-zinc-300"><span x-text="t('originLabel')">Origine</span> <span class="text-zinc-500 font-normal" x-text="'(' + t('originHint') + ')'"></span></label>
+                            <span class="text-[10px] text-blue-400/80 cursor-pointer hover:underline" @click="query.origin = 'CRL, BRU'">es. CRL, BRU</span>
+                        </div>
+                        <input type="text" x-model="query.origin" class="w-full input-dark rounded-xl px-3.5 py-2 text-sm uppercase placeholder:normal-case font-mono-num" placeholder="es. CRL, BRU">
+                        <p class="text-[11px] text-zinc-500 mt-1" x-text="t('originSub')">Supporta aeroporti multipli separati da virgola</p>
+                    </div>
+
+                    <!-- Swap Origin & Destination Button -->
+                    <div x-show="query.mode !== 'ACCOMMODATION_ONLY'" class="flex justify-end -my-2 mr-2 z-10 relative">
+                        <button type="button" @click="swapLocations()"
+                                class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-blue-300 rounded-lg border border-zinc-700 shadow-md text-[11px] font-semibold transition-all cursor-pointer"
+                                :title="t('swapTitle')">
+                            <svg class="w-3.5 h-3.5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
+                            <span x-text="t('swapBtn')">Inverti Tratta</span>
+                        </button>
+                    </div>
+                    
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-xs font-semibold text-zinc-300" x-text="query.mode === 'COMBINED' ? t('flightDest') : t('mainDest')"></label>
+                            <span class="text-[10px] text-blue-400/80 cursor-pointer hover:underline" @click="query.destination = 'BGY'; if(query.mode==='COMBINED') query.hotel_city = 'Bergamo'">es. BGY</span>
+                        </div>
+                        <input type="text" x-model="query.destination" class="w-full input-dark rounded-xl px-3.5 py-2 text-sm uppercase placeholder:normal-case font-mono-num" placeholder="es. BGY o MIL">
+                        <p class="text-[11px] text-zinc-500 mt-1" x-text="t('metroHint')">I codici metro come MIL o LON interrogano tutti gli scali dell'area</p>
+                    </div>
+                    
+                    <div x-show="query.mode === 'COMBINED'" x-collapse x-cloak>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-xs font-semibold text-zinc-300"><span x-text="t('hotelCity')">Città Alloggio</span> <span class="text-emerald-400 text-[9px] font-mono">HOTEL DESTINATION</span></label>
+                            <span class="text-[10px] text-emerald-400/80 cursor-pointer hover:underline" @click="query.hotel_city = 'Bergamo'">Bergamo</span>
+                        </div>
+                        <input type="text" x-model="query.hotel_city" class="w-full input-dark rounded-xl px-3.5 py-2 text-sm placeholder:normal-case" placeholder="es. Bergamo, Milano">
+                    </div>
+                    <!-- Trip Type (Solo Andata vs Andata e Ritorno) -->
+                    <div x-show="query.mode !== 'ACCOMMODATION_ONLY'" x-collapse class="pt-1">
+                        <label class="block text-xs font-semibold text-zinc-300 mb-1" x-text="t('tripType')">Tipo di Viaggio</label>
+                        <div class="grid grid-cols-2 gap-1.5 bg-zinc-950/70 p-1 rounded-xl border border-zinc-800">
+                            <button type="button" @click="query.trip_type = 'ONEWAY'"
+                                    :class="query.trip_type === 'ONEWAY' ? 'bg-zinc-800 text-white shadow font-bold' : 'text-zinc-400 hover:text-zinc-200'"
+                                    class="py-1.5 px-2 rounded-lg text-xs transition-all text-center">
+                                <span x-text="t('oneWay')">Solo Andata</span>
+                            </button>
+                            <button type="button" @click="query.trip_type = 'ROUND_TRIP'"
+                                    :class="query.trip_type === 'ROUND_TRIP' ? 'bg-blue-600 text-white shadow font-bold' : 'text-zinc-400 hover:text-zinc-200'"
+                                    class="py-1.5 px-2 rounded-lg text-xs transition-all text-center flex items-center justify-center gap-1">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+                                <span x-text="t('roundTrip')">Andata e Ritorno</span>
+                            </button>
+                        </div>
+                        <p x-show="query.trip_type === 'ROUND_TRIP'" class="text-[10px] text-blue-400/90 mt-1 flex items-center gap-1">
+                            <span class="w-1 h-1 rounded-full bg-blue-400"></span>
+                            <span x-text="t('roundTripHint')">Ritorno coordinato: seleziona data o fascia di ritorno</span>
+                        </p>
+                    </div>
+                </div>

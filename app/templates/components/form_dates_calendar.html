@@ -1,0 +1,245 @@
+                <!-- Column 2: Timeline, Date & Mini Calendar -->
+                <div class="lg:col-span-4 space-y-3 min-w-0">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-bold tracking-widest text-zinc-400 uppercase flex items-center">
+                            <span class="w-2.5 h-[2px] bg-indigo-500 mr-2 rounded"></span> 
+                            <span x-text="t('matrixTitle')">Date & Calendario Soggiorno</span>
+                        </h3>
+                        <button type="button" @click="showCalendar = !showCalendar" 
+                                class="text-[11px] font-semibold text-blue-400 hover:text-blue-300 flex items-center gap-1 bg-blue-950/50 hover:bg-blue-900/60 px-2.5 py-1 rounded-lg border border-blue-800/40 transition-colors">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                            <span x-text="showCalendar ? (lang === 'en' ? 'Hide Calendar' : 'Nascondi') : (lang === 'en' ? 'Show Calendar' : 'Mostra Calendario')"></span>
+                        </button>
+                    </div>
+
+                    <!-- ARCHITETTURA: Modalità Date in evidenza come primo selettore della colonna date -->
+                    <div class="space-y-1.5">
+                        <div class="grid grid-cols-2 gap-1.5 bg-zinc-950/70 p-1 rounded-xl border border-zinc-800">
+                            <button type="button" @click="setFlexible(false)"
+                                    :class="!query.flexible_dates ? 'bg-emerald-600/25 text-emerald-200 border border-emerald-600/50 font-bold shadow-sm' : 'text-zinc-400 hover:text-zinc-200 border border-transparent'"
+                                    class="py-1.5 px-2 rounded-lg text-xs transition-all text-center flex items-center justify-center gap-1.5">
+                                <span>📅</span>
+                                <span x-text="t('dateModeFixed')">Date esatte</span>
+                            </button>
+                            <button type="button" @click="setFlexible(true)"
+                                    :class="query.flexible_dates ? 'bg-amber-600/25 text-amber-200 border border-amber-600/50 font-bold shadow-sm' : 'text-zinc-400 hover:text-zinc-200 border border-transparent'"
+                                    class="py-1.5 px-2 rounded-lg text-xs transition-all text-center flex items-center justify-center gap-1.5">
+                                <span>⚡</span>
+                                <span x-text="t('dateModeFlex')">Doppia Fascia Flessibile</span>
+                            </button>
+                        </div>
+                        <p class="text-[11px] leading-snug text-zinc-400" x-text="dateModeExplanation"></p>
+                        <p x-show="query.flexible_dates && flexSearchEstimate" class="text-[11px] leading-snug font-mono"
+                           :class="flexSearchEstimate && flexSearchEstimate.calls > 40 ? 'text-rose-400' : 'text-amber-400'"
+                           x-text="flexSearchEstimate ? flexSearchEstimate.label : ''"></p>
+                    </div>
+                    
+                    <!-- Inputs Row: Data Andata & Data Ritorno (Date Esatte) -->
+                    <!-- Inputs Row: Data Andata & Data Ritorno (Date Esatte) -->
+                    <div x-show="!query.flexible_dates" class="grid grid-cols-2 gap-2">
+                        <div class="min-w-0">
+                            <div class="flex justify-between items-center gap-1 mb-1">
+                                <label class="text-[11px] font-semibold text-zinc-300 leading-tight" x-text="t('startDate')">Partenza</label>
+                                <span x-show="dateFromDayName" class="text-[10px] font-semibold text-blue-300 bg-blue-950/80 px-1.5 rounded border border-blue-800/60 flex-shrink-0" x-text="dateFromDayName.slice(0,3)"></span>
+                            </div>
+                            <input type="date" x-model="query.date_from" :min="todayDate"
+                                   @focus="activeCalTarget = 'date_from'; jumpCalTo(query.date_from)"
+                                   @click="activeCalTarget = 'date_from'; jumpCalTo(query.date_from)"
+                                   class="w-full input-dark rounded-xl px-2.5 py-1.5 text-xs text-zinc-200 font-mono-num transition-all"
+                                   :class="activeCalTarget === 'date_from' ? 'ring-2 ring-blue-400 border-blue-400 bg-blue-950/40' : ''">
+                        </div>
+                        
+                        <div class="min-w-0" x-show="query.trip_type !== 'ONEWAY' || query.mode !== 'FLIGHT_ONLY'">
+                            <div class="flex justify-between items-center gap-1 mb-1">
+                                <label class="text-[11px] font-semibold text-zinc-300 leading-tight" x-text="t('endDate')">Ritorno</label>
+                                <span x-show="dateToDayName" class="text-[10px] font-semibold text-indigo-300 bg-indigo-950/80 px-1.5 rounded border border-indigo-800/60 flex-shrink-0" x-text="dateToDayName.slice(0,3)"></span>
+                            </div>
+                            <input type="date" x-model="query.date_to" :min="query.date_from || todayDate"
+                                   @focus="activeCalTarget = 'date_to'; jumpCalTo(query.date_to)"
+                                   @click="activeCalTarget = 'date_to'; jumpCalTo(query.date_to)"
+                                   class="w-full input-dark rounded-xl px-2.5 py-1.5 text-xs text-zinc-200 font-mono-num transition-all"
+                                   :class="activeCalTarget === 'date_to' ? 'ring-2 ring-indigo-400 border-indigo-400 bg-indigo-950/40' : ''">
+                        </div>
+                    </div>
+
+                    <!-- Doppia Fascia Flessibile: Fascia Andata + Fascia Ritorno -->
+                    <div x-show="query.flexible_dates" class="space-y-2">
+                        <!-- Card Fascia di Partenza (Andata) -->
+                        <div class="bg-blue-950/25 border border-blue-800/40 rounded-xl p-2.5 space-y-1.5 transition-all"
+                             :class="(activeCalTarget === 'date_from' || activeCalTarget === 'date_from_end') ? 'ring-1 ring-blue-500/50 bg-blue-950/35' : ''">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-blue-300 flex items-center gap-1.5">
+                                    <svg class="w-3.5 h-3.5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                                    <span x-text="t('outboundFascia')">Fascia di Partenza (Andata)</span>
+                                </span>
+                                <span class="text-[10px] font-mono text-blue-400 bg-blue-900/40 px-2 py-0.5 rounded-full border border-blue-700/50" 
+                                      x-text="outboundDaysCount + ' ' + (outboundDaysCount === 1 ? (lang === 'en' ? 'day' : 'giorno') : (lang === 'en' ? 'days' : 'giorni'))"></span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <div class="flex items-center justify-between mb-0.5">
+                                        <label class="block text-[10px] font-semibold text-zinc-400" x-text="t('rangeFrom')">Da</label>
+                                        <span x-show="activeCalTarget === 'date_from'" class="text-[9px] text-blue-300 font-mono animate-pulse">● Clicca cal</span>
+                                    </div>
+                                    <input type="date" x-model="query.date_from" :min="todayDate"
+                                           @focus="activeCalTarget = 'date_from'; jumpCalTo(query.date_from)"
+                                           @click="activeCalTarget = 'date_from'; jumpCalTo(query.date_from)"
+                                           class="w-full input-dark rounded-xl px-2.5 py-1 text-xs text-zinc-200 font-mono-num transition-all"
+                                           :class="activeCalTarget === 'date_from' ? 'ring-2 ring-blue-400 border-blue-400 bg-blue-950/50' : ''">
+                                </div>
+                                <div>
+                                    <div class="flex items-center justify-between mb-0.5">
+                                        <label class="block text-[10px] font-semibold text-zinc-400" x-text="t('rangeTo')">A</label>
+                                        <span x-show="activeCalTarget === 'date_from_end'" class="text-[9px] text-blue-300 font-mono animate-pulse">● Clicca cal</span>
+                                    </div>
+                                    <input type="date" x-model="query.date_from_end" :min="query.date_from || todayDate"
+                                           @focus="activeCalTarget = 'date_from_end'; jumpCalTo(query.date_from_end)"
+                                           @click="activeCalTarget = 'date_from_end'; jumpCalTo(query.date_from_end)"
+                                           class="w-full input-dark rounded-xl px-2.5 py-1 text-xs text-zinc-200 font-mono-num transition-all"
+                                           :class="activeCalTarget === 'date_from_end' ? 'ring-2 ring-blue-400 border-blue-400 bg-blue-950/50' : ''">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Card Fascia di Ritorno -->
+                        <div x-show="query.trip_type !== 'ONEWAY' || query.mode !== 'FLIGHT_ONLY'"
+                             class="bg-indigo-950/25 border border-indigo-800/40 rounded-xl p-2.5 space-y-1.5 transition-all"
+                             :class="(activeCalTarget === 'date_to' || activeCalTarget === 'date_to_end') ? 'ring-1 ring-indigo-500/50 bg-indigo-950/35' : ''">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-indigo-300 flex items-center gap-1.5">
+                                    <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                                    <span x-text="t('returnFascia')">Fascia di Ritorno</span>
+                                </span>
+                                <span class="text-[10px] font-mono text-indigo-400 bg-indigo-900/40 px-2 py-0.5 rounded-full border border-indigo-700/50" 
+                                      x-text="returnDaysCount + ' ' + (returnDaysCount === 1 ? (lang === 'en' ? 'day' : 'giorno') : (lang === 'en' ? 'days' : 'giorni'))"></span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <div class="flex items-center justify-between mb-0.5">
+                                        <label class="block text-[10px] font-semibold text-zinc-400" x-text="t('rangeFrom')">Da</label>
+                                        <span x-show="activeCalTarget === 'date_to'" class="text-[9px] text-indigo-300 font-mono animate-pulse">● Clicca cal</span>
+                                    </div>
+                                    <input type="date" x-model="query.date_to" :min="query.date_from || todayDate"
+                                           @focus="activeCalTarget = 'date_to'; jumpCalTo(query.date_to)"
+                                           @click="activeCalTarget = 'date_to'; jumpCalTo(query.date_to)"
+                                           class="w-full input-dark rounded-xl px-2.5 py-1 text-xs text-zinc-200 font-mono-num transition-all"
+                                           :class="activeCalTarget === 'date_to' ? 'ring-2 ring-indigo-400 border-indigo-400 bg-indigo-950/50' : ''">
+                                </div>
+                                <div>
+                                    <div class="flex items-center justify-between mb-0.5">
+                                        <label class="block text-[10px] font-semibold text-zinc-400" x-text="t('rangeTo')">A</label>
+                                        <span x-show="activeCalTarget === 'date_to_end'" class="text-[9px] text-indigo-300 font-mono animate-pulse">● Clicca cal</span>
+                                    </div>
+                                    <input type="date" x-model="query.date_to_end" :min="query.date_to || query.date_from || todayDate"
+                                           @focus="activeCalTarget = 'date_to_end'; jumpCalTo(query.date_to_end)"
+                                           @click="activeCalTarget = 'date_to_end'; jumpCalTo(query.date_to_end)"
+                                           class="w-full input-dark rounded-xl px-2.5 py-1 text-xs text-zinc-200 font-mono-num transition-all"
+                                           :class="activeCalTarget === 'date_to_end' ? 'ring-2 ring-indigo-400 border-indigo-400 bg-indigo-950/50' : ''">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Se in Solo Andata: invito ad attivare il Ritorno -->
+                        <div x-show="query.trip_type === 'ONEWAY' && query.mode === 'FLIGHT_ONLY'" class="p-2 border border-dashed border-zinc-800 rounded-xl text-center bg-zinc-950/40">
+                            <button type="button" @click="query.trip_type = 'ROUND_TRIP'; if(!query.date_to) setFlexible(true);" class="text-[11px] text-blue-400 hover:text-blue-300 font-semibold flex items-center justify-center gap-1.5 mx-auto">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                                <span x-text="lang === 'en' ? '+ Add Return Window (Switch to Round-Trip)' : '+ Aggiungi Fascia di Ritorno (Passa ad Andata e Ritorno)'"></span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Visual Trip Duration Badge -->
+                    <template x-if="dateTripSummary">
+                        <div class="bg-gradient-to-r from-blue-950/40 via-indigo-950/30 to-purple-950/20 border border-blue-800/40 rounded-xl p-2.5 flex items-center justify-between text-xs shadow-sm">
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-7 h-7 rounded-lg bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400 text-xs font-bold flex-shrink-0">
+                                    📅
+                                </span>
+                                <div>
+                                    <div class="font-bold text-white tracking-wide text-xs flex items-center gap-1.5">
+                                        <span x-text="dateTripSummary.title"></span>
+                                        <span x-show="dateTripSummary.isComplete" class="text-[9px] bg-emerald-500/20 text-emerald-300 px-1 rounded border border-emerald-500/30">OK</span>
+                                    </div>
+                                    <div class="text-[10px] text-zinc-400 font-mono" x-text="dateTripSummary.sub"></div>
+                                </div>
+                            </div>
+                            <div class="text-right flex-shrink-0">
+                                <span class="text-[10px] font-mono px-2 py-0.5 rounded-full font-semibold" 
+                                      :class="query.flexible_dates ? 'bg-amber-950 text-amber-300 border border-amber-700/50' : 'bg-emerald-950 text-emerald-300 border border-emerald-700/50'"
+                                      x-text="query.flexible_dates ? (lang === 'en' ? 'Flexible Window' : 'Finestra Flessibile') : (lang === 'en' ? 'Fixed Dates' : 'Date Fisse')">
+                                </span>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- Interactive Mini-Calendar Component -->
+                    <div x-show="showCalendar" class="bg-zinc-950/85 rounded-xl border border-zinc-800/90 p-3 shadow-inner space-y-2">
+                        <!-- Month / Year Navigation Header -->
+                        <div class="flex items-center justify-between pb-1.5 border-b border-zinc-800">
+                            <button type="button" @click="calPrevMonth()" class="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors" title="Mese precedente">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+                            </button>
+                            <div class="font-semibold text-xs text-zinc-200 tracking-wide font-mono" x-text="calMonthLabel"></div>
+                            <button type="button" @click="calNextMonth()" class="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors" title="Mese successivo">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                            </button>
+                        </div>
+
+                        <!-- Days of Week Header (Lun -> Dom) -->
+                        <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-zinc-500 uppercase">
+                            <span>Lu</span><span>Ma</span><span>Me</span><span>Gi</span><span>Ve</span><span>Sa</span><span>Do</span>
+                        </div>
+
+                        <!-- Days Grid -->
+                        <div class="grid grid-cols-7 gap-1 text-center text-xs">
+                            <template x-for="(day, idx) in calDays" :key="idx">
+                                <button type="button"
+                                        @click="selectCalDay(day)"
+                                        @mouseenter="day.empty || day.isPast ? null : calHoverDate = day.dateStr"
+                                        @mouseleave="calHoverDate = null"
+                                        :disabled="day.empty || day.isPast"
+                                        class="h-7 w-full flex items-center justify-center rounded text-[11px] font-mono-num transition-all select-none"
+                                        :class="{
+                                            'opacity-0 pointer-events-none': day.empty,
+                                            'text-zinc-600 cursor-not-allowed opacity-40': day.isPast,
+                                            'hover:bg-zinc-800 text-zinc-300': !day.empty && !day.isPast && !day.isStart && !day.isEnd && !day.isInRange && !day.isHoverRange && !day.isInOut && !day.isInRet,
+                                            'bg-blue-600 text-white font-bold ring-2 ring-blue-400 shadow-md': day.isStart || day.isOutStart,
+                                            'bg-blue-500 text-white font-bold ring-1 ring-blue-300': day.isOutEnd && !day.isOutStart,
+                                            'bg-blue-950/70 text-blue-200 font-semibold border-y border-blue-800/60': day.isInOut && !day.isOutStart && !day.isOutEnd,
+                                            'bg-indigo-600 text-white font-bold ring-2 ring-indigo-400 shadow-md': day.isEnd || day.isRetStart,
+                                            'bg-indigo-500 text-white font-bold ring-1 ring-indigo-300': day.isRetEnd && !day.isRetStart,
+                                            'bg-indigo-950/70 text-indigo-200 font-semibold border-y border-indigo-800/60': day.isInRet && !day.isRetStart && !day.isRetEnd,
+                                            'bg-blue-950/60 text-blue-200 font-semibold border-y border-blue-800/40': day.isInRange,
+                                            'bg-blue-900/30 text-blue-300 border-dashed border-y border-blue-700/40': day.isHoverRange && !day.isInRange,
+                                            'border border-zinc-600 font-bold': day.isToday && !day.isStart && !day.isEnd && !day.isOutStart && !day.isRetStart
+                                        }">
+                                    <span x-text="day.dayNumber"></span>
+                                </button>
+                            </template>
+                        </div>
+
+                        <!-- Step Helper Hint with Progress -->
+                        <div class="p-2 rounded-xl bg-zinc-900/80 border border-zinc-800 text-[11px] flex items-center justify-between gap-2 shadow-sm">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold font-mono tracking-wider flex-shrink-0"
+                                      :class="(calStepHint && calStepHint.target && calStepHint.target.startsWith('date_to')) ? 'bg-indigo-950 text-indigo-300 border border-indigo-700/60' : 'bg-blue-950 text-blue-300 border border-blue-700/60'"
+                                      x-text="'PASSO ' + (calStepHint ? calStepHint.step : 1) + '/' + (calStepHint ? calStepHint.total : 4)"></span>
+                                <span class="text-zinc-200 font-medium truncate" x-text="calStepHint ? calStepHint.text : ''"></span>
+                            </div>
+                            <span class="text-[10px] text-zinc-400 font-mono flex-shrink-0"
+                                  x-text="calStepHint ? (calStepHint.target === 'date_from' ? '🛫 Inizio Andata' : (calStepHint.target === 'date_from_end' ? '🛫 Fine Andata' : (calStepHint.target === 'date_to' ? '🛬 Inizio Ritorno' : '🛬 Fine Ritorno'))) : ''"></span>
+                        </div>
+
+                        <!-- Quick Presets: grid fissa 4 colonne, nessun overflow possibile -->
+                        <div x-show="!query.flexible_dates" class="pt-2 border-t border-zinc-800/80 space-y-1.5">
+                            <span class="block text-zinc-500 text-[10px] uppercase tracking-wider font-semibold" x-text="t('quickPick')">Scelta rapida</span>
+                            <div class="grid grid-cols-4 gap-1">
+                                <button type="button" @click="applyQuickDuration(3)" class="py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 text-[11px] transition-colors whitespace-nowrap" x-text="'3 ' + t('nightsShort')">3 notti</button>
+                                <button type="button" @click="applyQuickDuration(4)" class="py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 text-[11px] transition-colors whitespace-nowrap" x-text="'4 ' + t('nightsShort')">4 notti</button>
+                                <button type="button" @click="applyQuickDuration(7)" class="py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 text-[11px] transition-colors whitespace-nowrap" x-text="'7 ' + t('nightsShort')">7 notti</button>
+                                <button type="button" @click="clearReturnDate()" class="py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 text-zinc-400 border border-zinc-800 text-[11px] transition-colors whitespace-nowrap" x-text="t('oneWayShort')">Solo and.</button>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>

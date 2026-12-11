@@ -1,0 +1,70 @@
+            <div class="px-5 py-2.5 border-b border-zinc-800/60 bg-zinc-950/40 flex flex-wrap justify-between items-center gap-2.5" x-show="results && results.length > 0">
+                <div class="flex items-center gap-1.5">
+                    <span class="text-xs text-zinc-500 font-medium" x-text="t('filterLabel')">Filtra:</span>
+                    <button type="button" @click="filterCategory = 'ALL'"
+                            class="px-2.5 py-1 text-xs rounded-md transition-colors font-medium"
+                            :class="filterCategory === 'ALL' ? 'bg-zinc-800 text-white border border-zinc-700' : 'text-zinc-400 hover:text-zinc-200'"
+                            x-text="t('filterAll')">
+                        Tutti
+                    </button>
+                    <button type="button" @click="filterCategory = 'PACKAGE'" x-show="hasPackages"
+                            class="px-2.5 py-1 text-xs rounded-md transition-colors font-medium flex items-center gap-1"
+                            :class="filterCategory === 'PACKAGE' ? 'bg-blue-600/30 text-blue-300 border border-blue-500' : 'text-zinc-400 hover:text-zinc-200'">
+                        <span x-text="t('filterPackages')">Pacchetti</span>
+                        <span class="text-[10px] px-1 rounded bg-blue-900/50" x-text="packageCount"></span>
+                    </button>
+                    <button type="button" @click="filterCategory = 'FLIGHT'"
+                            class="px-2.5 py-1 text-xs rounded-md transition-colors font-medium flex items-center gap-1"
+                            :class="filterCategory === 'FLIGHT' ? 'bg-zinc-800 text-white border border-zinc-700' : 'text-zinc-400 hover:text-zinc-200'">
+                        <span x-text="t('filterFlights')">Voli</span>
+                        <span class="text-[10px] px-1 rounded bg-zinc-800" x-text="flightCount"></span>
+                    </button>
+                    <button type="button" @click="filterCategory = 'ACCOMMODATION'"
+                            class="px-2.5 py-1 text-xs rounded-md transition-colors font-medium flex items-center gap-1"
+                            :class="filterCategory === 'ACCOMMODATION' ? 'bg-zinc-800 text-white border border-zinc-700' : 'text-zinc-400 hover:text-zinc-200'">
+                        <span x-text="t('filterHotels')">Alloggi</span>
+                        <span class="text-[10px] px-1 rounded bg-zinc-800" x-text="hotelCount"></span>
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <span class="text-xs text-zinc-500 font-medium" x-text="t('sortLabel')">Ordina:</span>
+                    <select x-model="sortBy" class="input-dark rounded-lg px-2.5 py-1 text-xs text-zinc-200 min-h-[30px]">
+                        <option value="price_asc" x-text="t('sortPriceAsc')">Prezzo (Min → Max)</option>
+                        <option value="price_desc" x-text="t('sortPriceDesc')">Prezzo (Max → Min)</option>
+                        <option value="score_desc" x-text="t('sortScoreDesc')">Miglior Valutazione</option>
+                        <option value="dist_asc" x-text="t('sortDistAsc')">Più vicino al centro</option>
+                    </select>
+                </div>
+            </div>
+            
+            <!-- Desktop High-Density Table (Hidden on small screens) -->
+                        <!-- Matrix Price Strip (Visual Day-by-Day Arbitrage) -->
+            <div x-show="matrixPriceDays.length > 1" class="px-4 sm:px-5 py-3 border-b border-zinc-800/60 bg-zinc-950/40">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                        <span x-text="query.mode === 'ACCOMMODATION_ONLY' ? (t('matrixStripHotels') || 'Matrice Check-In Alloggi (Prezzo Minimo Soggiorno - Click per filtrare)') : t('matrixStripTitle')">Matrice Prezzi per Data (Click per filtrare)</span>
+                    </div>
+                    <button x-show="selectedDateFilter" @click="selectedDateFilter = null" class="text-[11px] text-blue-400 hover:text-blue-300 hover:underline cursor-pointer">
+                        <span x-text="t('showAllDates')">Mostra tutte le date</span>
+                    </button>
+                </div>
+                <div class="flex items-center gap-2 overflow-x-auto pb-1.5 scrollbar-thin">
+                    <template x-for="day in matrixPriceDays" :key="day.date">
+                        <button type="button" @click="selectedDateFilter = (selectedDateFilter === day.date ? null : day.date)"
+                                :class="selectedDateFilter === day.date ? 'bg-blue-600/30 border-blue-500 shadow-[0_0_12px_rgba(59,130,246,0.35)]' : (day.is_best ? 'bg-amber-500/10 border-amber-500/50 hover:border-amber-400' : 'bg-zinc-900/80 border-zinc-800 hover:border-zinc-700')"
+                                class="flex-shrink-0 px-3 py-2 rounded-xl border transition-all text-left cursor-pointer group">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[10px] font-semibold uppercase text-zinc-400" x-text="day.dayOfWeek"></span>
+                                <span x-show="day.is_best" class="text-[9px] font-extrabold bg-amber-500/20 text-amber-400 px-1 py-0.2 rounded border border-amber-500/40">BEST</span>
+                            </div>
+                            <div class="text-xs font-bold text-zinc-200 mt-0.5" x-text="day.formattedDate"></div>
+                            <div class="flex items-baseline gap-1 mt-1">
+                                <span class="text-sm font-bold font-mono-num" :class="day.is_best ? 'text-amber-400' : 'text-blue-400'" x-text="'€' + day.minPrice.toFixed(0)"></span>
+                                <span x-show="query.mode === 'ACCOMMODATION_ONLY' && query.nights > 1" class="text-[10px] text-zinc-400 font-mono-num" x-text="'(' + Math.round(day.minPrice / query.nights) + '€/n)'"></span>
+                            </div>
+                        </button>
+                    </template>
+                </div>
+            </div>

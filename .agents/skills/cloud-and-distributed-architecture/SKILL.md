@@ -1,10 +1,8 @@
 ---
 name: cloud-and-distributed-architecture
-description: >
-  MUST USE THIS SKILL whenever designing, analyzing, or implementing cloud infrastructure, distributed systems, event-driven architectures (Kafka, RabbitMQ), distributed transactions (Saga, Transactional Outbox), idempotency, or Lakehouse storage (Delta Lake, Apache Iceberg).
-  Attiva per keyword o intenti concreti: "architettura distribuita", "cloud architecture", "sistemi distribuiti", "microservizi", "event driven", "kafka", "saga pattern", "transactional outbox", "idempotenza", "lakehouse", "delta lake", "iceberg", "airflow", "dagster", "orchestrazione pipeline", "coordinamento nodi", "partizionamento kafka".
-  NON attivare per semplici script locali single-process o CRUD sincroni senza architettura distribuita (usa solid-principles o master-hexagonal-architecture).
-tags: [dev-backend]
+description: 'MUST USE THIS SKILL per progettare o implementare infrastruttura cloud, sistemi distribuiti, architetture event-driven (Kafka, RabbitMQ), transazioni distribuite (Saga, Transactional Outbox) e storage Lakehouse (Delta Lake, Iceberg). Attiva per: "architettura distribuita", "microservizi", "event driven", "kafka", "saga pattern", "transactional outbox", "idempotenza", "lakehouse", "delta lake", "airflow", "dagster", "orchestrazione pipeline". NON attivare per script locali single-process o CRUD sincroni (usa solid-principles o master-hexagonal-architecture).'
+tags:
+- dev-backend
 ---
 
 > ℹ️ **Skill in esecuzione**: `cloud-and-distributed-architecture`

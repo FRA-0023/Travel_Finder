@@ -14,7 +14,9 @@ def get_query_signature(q: dict | SearchQuery) -> str:
     dest = (data.get("destination") or "").strip().upper()
     city = (data.get("hotel_city") or "").strip().lower()
     d_from = data.get("date_from") or ""
+    d_from_end = data.get("date_from_end") or ""
     d_to = data.get("date_to") or ""
+    d_to_end = data.get("date_to_end") or ""
     nights = data.get("nights") or 1
     max_nights = data.get("max_nights") or nights
     adults = data.get("adults") or 1
@@ -29,7 +31,9 @@ def get_query_signature(q: dict | SearchQuery) -> str:
     fac_list = data.get("facilities") or []
     fac = "-".join(sorted([f.lower().strip() for f in fac_list]))
     flex = 1 if data.get("flexible_dates") else 0
-    return f"{m}:{tt}:{orig}:{dest}:{city}:{d_from}:{d_to}:FLEX{flex}:N{nights}-{max_nights}:A{adults}:R{rooms}:D{direct}:S{stars}:P{max_p}:PH{max_ph}:DK{max_d}:BF{bf}:BT{bed}:F{fac}"
+    # ARCHITETTURA: Inclusione di d_from_end e d_to_end nella firma Redis garantisce che ricerche con intervalli
+    # diversi non collidano nella cronologia, preservando l'idempotenza e l'accuratezza del replay storico.
+    return f"{m}:{tt}:{orig}:{dest}:{city}:{d_from}_{d_from_end}:{d_to}_{d_to_end}:FLEX{flex}:N{nights}-{max_nights}:A{adults}:R{rooms}:D{direct}:S{stars}:P{max_p}:PH{max_ph}:DK{max_d}:BF{bf}:BT{bed}:F{fac}"
 
 def record_search_history(redis_client, query: SearchQuery, deals: list, max_items: int = 50):
     try:

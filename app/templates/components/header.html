@@ -1,0 +1,51 @@
+        <!-- Header & Top Context Bar (Tight Spacing) -->
+        <header class="mb-3 md:mb-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+            <div>
+                <div class="flex items-center gap-2.5 mb-0.5">
+                    <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-blue-600/20 border border-blue-500/30 text-blue-400">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                    </span>
+                    <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Matrix <span class="gradient-text">Engine</span></h1>
+                </div>
+                <p class="text-zinc-400 text-xs font-medium tracking-wide" x-text="t('subtitle')">
+                    Motore deterministico di comparazione ed arbitraggio viaggi • 0% Commissioni OTA
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- System Status Badge -->
+                <div class="flex items-center space-x-2 text-[11px] font-mono text-emerald-400 bg-emerald-950/40 px-3 py-1.5 rounded-full border border-emerald-800/40 shadow-sm">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span x-text="t('systemActive')">System Active • Redis AOF 24H</span>
+                </div>
+
+                <!-- RapidAPI Quota Live Shield Badge -->
+                <div class="flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono font-medium border transition-all"
+                     :class="quota.remaining < 50 ? 'bg-red-500/10 text-red-400 border-red-500/40' : (quota.remaining < 150 ? 'bg-amber-500/10 text-amber-400 border-amber-500/40' : 'bg-blue-500/10 text-blue-400 border-blue-500/30')"
+                     :title="lang === 'it' ? `Budget RapidAPI: ${quota.used} usate su ${quota.limit} mensili (${quota.remaining} rimaste)` : `RapidAPI Budget: ${quota.used} used of ${quota.limit} monthly (${quota.remaining} remaining)`">
+                    <span class="w-1.5 h-1.5 rounded-full"
+                          :class="quota.remaining < 50 ? 'bg-red-400 animate-ping' : (quota.remaining < 150 ? 'bg-amber-400 animate-pulse' : 'bg-blue-400')"></span>
+                    <span x-text="`Quota API: ${quota.used}/${quota.limit} (${quota.remaining} ${lang === 'it' ? 'rimaste' : 'left'})`"></span>
+                </div>
+
+                <!-- Language Toggle (IT | EN) -->
+                <div class="flex items-center rounded-lg bg-zinc-900 border border-zinc-800 p-0.5 text-xs font-semibold">
+                    <button type="button" @click="setLang('it')" :class="lang === 'it' ? 'bg-blue-600 text-white shadow' : 'text-zinc-400 hover:text-zinc-200'" class="px-2.5 py-1 rounded-md transition-all">IT</button>
+                    <button type="button" @click="setLang('en')" :class="lang === 'en' ? 'bg-blue-600 text-white shadow' : 'text-zinc-400 hover:text-zinc-200'" class="px-2.5 py-1 rounded-md transition-all">EN</button>
+                </div>
+
+                <!-- History Toggle Button -->
+                <button type="button" @click="toggleHistory()" 
+                        class="flex items-center gap-1.5 text-xs text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 px-3 py-1.5 rounded-lg border border-zinc-800 transition-colors">
+                    <svg class="w-3.5 h-3.5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <span x-text="t('history')">Cronologia</span>
+                    <span x-show="historyList.length > 0" class="px-1.5 py-0.2 text-[10px] bg-blue-600/40 text-blue-300 rounded-full font-mono-num font-bold" 
+                          x-text="currentModeHistoryCount > 0 ? (currentModeHistoryCount + ' / ' + historyList.length) : historyList.length"
+                          :title="currentModeHistoryCount > 0 ? (currentModeHistoryCount + ' in questa modalità su ' + historyList.length + ' totali') : (historyList.length + ' totali')"></span>
+                </button>
+
+                <!-- Reset Button -->
+                <button type="button" @click="resetQuery()" class="text-xs text-zinc-400 hover:text-zinc-200 bg-zinc-900/60 hover:bg-zinc-800 px-3 py-1.5 rounded-lg border border-zinc-800 transition-colors" :title="t('reset')">
+                    <span x-text="t('reset')">Reset</span>
+                </button>
+            </div>
+        </header>

@@ -1,0 +1,167 @@
+            <!-- Mobile Ergonomic Card View (Displays on mobile/tablet) -->
+            <div class="block lg:hidden divide-y divide-zinc-800/60 p-3 space-y-3">
+                <template x-for="(deal, index) in filteredResults" :key="(deal.id || '') + '_' + index">
+                    <div class="pt-3 first:pt-0">
+                        <div class="rounded-xl p-3.5 transition-all"
+                             :class="deal.is_best ? 'bg-amber-500/10 border border-amber-500/40 shadow-lg' : (deal.deal_type === 'package' ? 'bg-blue-950/20 border border-blue-800/40' : 'bg-zinc-900/40 border border-zinc-800/40')">
+                            
+                            <!-- Header card: Title & Price -->
+                            <div class="flex justify-between items-start gap-2 mb-2">
+                                <div>
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <h3 class="text-sm font-bold text-white" x-text="deal.sub_provider || (deal.deal_type === 'package' ? 'Smart Package' : deal.provider)"></h3>
+                                        <span x-show="deal.is_best" class="text-[9px] font-extrabold uppercase bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded border border-amber-500/30">BEST</span>
+                                        <template x-if="getDealVpn(deal)">
+                                            <span class="text-[9px] font-extrabold uppercase bg-indigo-950/90 text-indigo-300 px-1.5 py-0.5 rounded border border-indigo-700/60 flex items-center gap-1">
+                                                <span x-text="getVpnInfo(getDealVpn(deal)).flag"></span>
+                                                <span x-text="'VPN ' + getDealVpn(deal)"></span>
+                                            </span>
+                                        </template>
+                                    </div>
+                                    <template x-if="deal.deal_type !== 'package'">
+                                        <p class="text-xs text-blue-400 font-semibold mt-0.5" x-text="deal.flight_number || deal.accommodation_name"></p>
+                                    </template>
+                                </div>
+                                <div class="text-right font-mono-num">
+                                    <div class="text-base font-extrabold" :class="deal.is_best ? 'text-amber-400' : 'text-white'" x-text="'€' + deal.price_eur.toFixed(2)"></div>
+                                    <div x-show="deal.deal_type === 'package' && deal.package_details" class="text-[10px] text-zinc-400">
+                                        V €<span x-text="deal.package_details && deal.package_details.flight_price ? deal.package_details.flight_price.toFixed(0) : ''"></span> + H €<span x-text="deal.package_details && deal.package_details.hotel_price ? deal.package_details.hotel_price.toFixed(0) : ''"></span>
+                                    </div>
+                                    <div x-show="deal.deal_type !== 'package' && deal.trip_type === 'round_trip' && deal.package_details" class="text-[10px] text-zinc-400">
+                                        Andata €<span x-text="deal.package_details && deal.package_details.outbound_price ? deal.package_details.outbound_price.toFixed(0) : ''"></span> + Ritorno €<span x-text="deal.package_details && deal.package_details.return_price ? deal.package_details.return_price.toFixed(0) : ''"></span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Context & Metadati -->
+                            <!-- ARCHITETTURA: Anche su mobile i bundle leggono i campi strutturati di package_details,
+                                 separando chiaramente la tratta aerea dalle specifiche dell'alloggio. -->
+                            <template x-if="deal.deal_type === 'package' && deal.package_details">
+                                <div class="space-y-1.5 text-xs mb-2.5 bg-zinc-950/40 p-2.5 rounded-lg border border-zinc-800/40">
+                                    <div class="flex items-start gap-2">
+                                        <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-blue-950/80 text-blue-300 border border-blue-800/50 flex-shrink-0" x-text="t('pkgFlight')"></span>
+                                        <div class="min-w-0">
+                                            <div class="flex items-center gap-1 flex-wrap">
+                                                <span class="text-zinc-100 font-semibold" x-text="(deal.package_details.carrier || '') + (deal.package_details.is_round_trip ? ' • A/R' : ' • ' + t('oneWayShort'))"></span>
+                                                <template x-if="getDealVpn(deal, 'flight')">
+                                                    <span class="inline-flex items-center gap-1 text-[9px] font-mono font-bold text-indigo-300 bg-indigo-950/90 px-1.5 py-0.2 rounded border border-indigo-700/60">
+                                                        <span x-text="getVpnInfo(getDealVpn(deal, 'flight')).flag"></span>
+                                                        <span x-text="'VPN ' + getDealVpn(deal, 'flight')"></span>
+                                                    </span>
+                                                </template>
+                                            </div>
+                                            <div class="space-y-0.5 mt-1 font-mono-num text-[11px]">
+                                                <div class="flex items-center gap-1.5 text-zinc-300">
+                                                    <span class="text-[9px] font-bold px-1 py-0.2 rounded bg-blue-950/80 text-blue-400 border border-blue-800/40">AND</span>
+                                                    <span class="font-semibold text-zinc-200" x-text="(deal.package_details.checkin || '') + (deal.package_details.outbound_time ? ' ' + deal.package_details.outbound_time : '')"></span>
+                                                    <span x-show="getOutboundRoute(deal)" class="text-[10px] text-zinc-400 font-mono" x-text="getOutboundRoute(deal)"></span>
+                                                </div>
+                                                <template x-if="deal.package_details.is_round_trip">
+                                                    <div class="flex items-center gap-1.5 text-zinc-300">
+                                                        <span class="text-[9px] font-bold px-1 py-0.2 rounded bg-indigo-950/80 text-indigo-400 border border-indigo-800/40">RIT</span>
+                                                        <span class="font-semibold text-zinc-200" x-text="(deal.package_details.checkout || '') + (deal.package_details.return_time ? ' ' + deal.package_details.return_time : '')"></span>
+                                                        <span x-show="getReturnRoute(deal)" class="text-[10px] text-zinc-400 font-mono" x-text="getReturnRoute(deal)"></span>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-start gap-2 pt-1.5 border-t border-zinc-800/50">
+                                        <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded flex-shrink-0"
+                                              :class="isAirbnbDeal(deal) ? 'bg-rose-950/80 text-rose-300 border border-rose-800/50' : 'bg-emerald-950/80 text-emerald-300 border border-emerald-800/50'"
+                                              x-text="isAirbnbDeal(deal) ? 'AIRBNB' : t('pkgStay')"></span>
+                                        <div class="min-w-0">
+                                            <div class="text-zinc-100 font-semibold" x-text="deal.package_details.hotel_name || deal.accommodation_name"></div>
+                                            <div class="text-zinc-400 font-mono-num text-[11px]" x-text="t('pkgCheckin') + ' ' + deal.package_details.checkin + ' → ' + t('pkgCheckout') + ' ' + deal.package_details.checkout + ' (' + deal.package_details.nights + ' ' + (deal.package_details.nights === 1 ? t('nightSingular') : t('nightsShort')) + ')'"></div>
+                                            <div class="flex flex-wrap gap-1 mt-1">
+                                                <span x-show="deal.package_details.stars" class="text-[9px] px-1 rounded bg-zinc-800 text-amber-300" x-text="(deal.package_details.stars || '') + '★'"></span>
+                                                <span x-show="deal.package_details.review_score" class="text-[9px] px-1 rounded bg-zinc-800 text-zinc-200" x-text="'Score ' + deal.package_details.review_score"></span>
+                                                <span x-show="deal.package_details.distance_km !== null && deal.package_details.distance_km !== undefined" class="text-[9px] px-1 rounded bg-zinc-800 text-zinc-300" x-text="(deal.package_details.distance_km || 0).toFixed(1) + ' km ' + t('pkgCenter')"></span>
+                                                <span x-show="deal.package_details.breakfast" class="text-[9px] px-1 rounded bg-emerald-950 text-emerald-300" x-text="t('pkgBreakfast')"></span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+                            <template x-if="deal.deal_type !== 'package'">
+                                <p class="text-xs text-zinc-400 mb-2.5" x-text="deal.matrix_context"></p>
+                            </template>
+
+                            <!-- Actions -->
+                            <div class="pt-2 border-t border-zinc-800/60">
+                                <template x-if="deal.deal_type === 'package' && deal.package_details">
+                                    <div class="flex flex-col gap-1.5">
+                                        <div class="flex flex-col gap-1.5">
+                                            <a :href="deal.package_details.flight_link" target="_blank" rel="noopener noreferrer"
+                                               class="w-full inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-bold text-blue-200 bg-blue-900/40 hover:bg-blue-800/60 rounded-lg border border-blue-700/50">
+                                                <span x-text="deal.package_details.is_round_trip ? (t('voloAndata') || 'ANDATA') : t('voloBtn')">VOLO</span>
+                                            </a>
+                                            <template x-if="deal.package_details.return_flight_link">
+                                                <a :href="deal.package_details.return_flight_link" target="_blank" rel="noopener noreferrer"
+                                                   class="w-full inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-bold text-indigo-200 bg-indigo-900/40 hover:bg-indigo-800/60 rounded-lg border border-indigo-700/50">
+                                                    <span x-text="t('voloRitorno') || 'RITORNO'">RITORNO</span>
+                                                </a>
+                                            </template>
+                                        </div>
+                                        <a :href="deal.package_details.hotel_link" target="_blank" rel="noopener noreferrer"
+                                           class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg border leading-tight text-center"
+                                           :class="isAirbnbDeal(deal) ? 'text-rose-200 bg-rose-950/60 hover:bg-rose-800/70 border-rose-700/60' : 'text-emerald-200 bg-emerald-950/60 hover:bg-emerald-800/70 border-emerald-700/60'">
+                                            <template x-if="isAirbnbDeal(deal)">
+                                                <svg class="w-3.5 h-3.5 text-rose-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+                                            </template>
+                                            <template x-if="!isAirbnbDeal(deal)">
+                                                <svg class="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                                            </template>
+                                            <span><span x-text="getAccommodationProvider(deal)"></span> (<span class="font-mono" x-text="'€' + (deal.package_details.hotel_price ? deal.package_details.hotel_price.toFixed(0) : '')"></span>)</span>
+                                        </a>
+                                        <template x-if="getDealVpn(deal)">
+                                            <div class="text-[10px] text-indigo-300 font-semibold mt-1 text-center flex items-center justify-center gap-1">
+                                                <span x-text="getVpnInfo(getDealVpn(deal)).flag"></span>
+                                                <span x-text="t('activateVpn') + ' ' + getDealVpn(deal) + ' (' + getVpnInfo(getDealVpn(deal)).name + ')'"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                                <template x-if="deal.deal_type !== 'package'">
+                                    <div class="flex flex-col gap-1.5">
+                                        <template x-if="deal.deal_type === 'accommodation'">
+                                            <a :href="deal.deep_link" target="_blank" rel="noopener noreferrer"
+                                               class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg border leading-tight text-center"
+                                               :class="isAirbnbDeal(deal) ? 'text-rose-200 bg-rose-950/60 hover:bg-rose-800/70 border-rose-700/60' : 'text-emerald-200 bg-emerald-950/60 hover:bg-emerald-800/70 border-emerald-700/60'">
+                                                <template x-if="isAirbnbDeal(deal)">
+                                                    <svg class="w-3.5 h-3.5 text-rose-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+                                                </template>
+                                                <template x-if="!isAirbnbDeal(deal)">
+                                                    <svg class="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                                                </template>
+                                                <span><span x-text="getAccommodationProvider(deal)"></span> (<span class="font-mono" x-text="'€' + deal.price_eur.toFixed(0)"></span>)</span>
+                                            </a>
+                                        </template>
+                                        <template x-if="deal.deal_type === 'flight'">
+                                            <div class="flex flex-col gap-1.5">
+                                                <a :href="deal.deep_link" target="_blank" rel="noopener noreferrer"
+                                                   class="w-full inline-flex items-center justify-center px-4 py-2 text-xs font-bold text-zinc-200 bg-zinc-800 hover:bg-zinc-700 rounded-lg border border-zinc-700"
+                                                   x-text="deal.trip_type === 'round_trip' ? (t('voloAndata') || 'ANDATA') : t('acquireBtn')">
+                                                    ACQUIRE
+                                                </a>
+                                                <template x-if="deal.trip_type === 'round_trip' && deal.return_deep_link">
+                                                    <a :href="deal.return_deep_link" target="_blank" rel="noopener noreferrer"
+                                                       class="w-full inline-flex items-center justify-center px-3 py-1.5 text-xs font-bold text-indigo-200 bg-indigo-900/40 hover:bg-indigo-800/60 rounded-lg border border-indigo-700/50">
+                                                        <span x-text="t('voloRitorno') || 'RITORNO'">RITORNO</span>
+                                                    </a>
+                                                </template>
+                                            </div>
+                                        </template>
+                                        <template x-if="getDealVpn(deal)">
+                                            <div class="text-[10px] text-indigo-300 font-semibold mt-1 text-center flex items-center justify-center gap-1">
+                                                <span x-text="getVpnInfo(getDealVpn(deal)).flag"></span>
+                                                <span x-text="t('activateVpn') + ' ' + getDealVpn(deal) + ' (' + getVpnInfo(getDealVpn(deal)).name + ')'"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+            </div>

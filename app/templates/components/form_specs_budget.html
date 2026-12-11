@@ -1,0 +1,74 @@
+                <!-- Column 3: Specs & Budget -->
+                <div class="md:col-span-2 lg:col-span-4 space-y-3 min-w-0">
+                    <h3 class="text-xs font-bold tracking-widest text-zinc-400 uppercase flex items-center">
+                        <span class="w-2.5 h-[2px] bg-emerald-500 mr-2 rounded"></span> <span x-text="t('specsTitle')">Specifiche</span>
+                    </h3>
+                    
+                    <!-- Row 1: Adults & Rooms -->
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div :class="query.mode === 'FLIGHT_ONLY' ? 'col-span-2' : ''">
+                            <label class="block text-xs font-semibold text-zinc-300 mb-1" x-text="t('adults')">Adulti</label>
+                            <input type="number" x-model.number="query.adults" min="1" max="8" class="w-full input-dark rounded-xl px-2.5 py-2 text-sm text-center font-mono-num">
+                        </div>
+                        <div x-show="query.mode !== 'FLIGHT_ONLY'">
+                            <label class="block text-xs font-semibold text-zinc-300 mb-1" x-text="t('rooms')">Camere</label>
+                            <input type="number" x-model.number="query.rooms" min="1" max="5" class="w-full input-dark rounded-xl px-2.5 py-2 text-sm text-center font-mono-num">
+                        </div>
+                    </div>
+                    
+                    <!-- Row 2: Durata soggiorno.
+                         ARCHITETTURA: Con Date esatte la durata è derivata da (ritorno - partenza).
+                         Con Doppia Fascia Flessibile la durata è derivata dall'intervallo tra le due fasce (nessuna forzatura rigida). -->
+                    <div x-show="query.mode !== 'FLIGHT_ONLY' || query.trip_type === 'ROUND_TRIP'"
+                         class="rounded-xl p-2.5 border transition-colors"
+                         :class="query.flexible_dates ? 'border-amber-700/50 bg-amber-950/15' : 'border-zinc-800 bg-zinc-950/30'">
+                        <div x-show="!query.flexible_dates">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-semibold text-zinc-300" x-text="t('stayLength')">Durata soggiorno</span>
+                                <span class="text-sm font-bold text-white font-mono-num" x-text="query.date_to ? (query.nights + ' ' + (query.nights === 1 ? t('nightSingular') : t('nightsShort'))) : '—'"></span>
+                            </div>
+                            <p class="text-[11px] text-zinc-500 mt-1 leading-snug" x-text="t('stayLengthFixedHint')"></p>
+                        </div>
+
+                        <div x-show="query.flexible_dates">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-semibold text-amber-200" x-text="t('stayLength')">Durata soggiorno</span>
+                                <span class="text-xs font-bold text-amber-300 font-mono-num" x-text="flexStayDurationSummary"></span>
+                            </div>
+                            <p class="text-[11px] text-zinc-400 mt-1 leading-snug" x-text="lang === 'en' ? 'Calculated automatically from your outbound and return date windows.' : 'Calcolata automaticamente dalle fasce di andata e ritorno.'"></p>
+                        </div>
+                    </div>
+
+                    <!-- Row 3: Budget Filter (Unified in COMBINED, dedicated in FLIGHT_ONLY or ACCOMMODATION_ONLY) -->
+                    <div>
+                        <!-- In modalità COMBINED: budget UNICO complessivo Volo + Alloggio -->
+                        <div x-show="query.mode === 'COMBINED'">
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="block text-xs font-semibold text-zinc-200 leading-tight" x-text="t('maxPriceBundle') || 'Max Volo + Alloggio (€)'">Max Volo + Alloggio (€)</label>
+                                <span class="text-[10px] text-zinc-500 font-mono" x-text="t('bundleBudgetHint') || 'Budget totale pacchetto'">Budget totale pacchetto</span>
+                            </div>
+                            <div class="relative">
+                                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 text-xs font-mono font-medium">€</span>
+                                <input type="number" x-model.number="query.max_price_eur" placeholder="es. 350" class="w-full input-dark rounded-xl pl-7 pr-3 py-2 text-sm font-mono-num placeholder:text-zinc-600">
+                            </div>
+                        </div>
+
+                        <!-- In modalità FLIGHT_ONLY: budget Volo -->
+                        <div x-show="query.mode === 'FLIGHT_ONLY'">
+                            <label class="block text-xs font-semibold text-zinc-300 mb-1 leading-tight" x-text="t('maxPrice')">Max Volo (€)</label>
+                            <div class="relative">
+                                <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500 text-xs font-mono font-medium">€</span>
+                                <input type="number" x-model.number="query.max_price_eur" placeholder="es. 150" class="w-full input-dark rounded-xl pl-6 pr-2 py-2 text-sm text-center font-mono-num placeholder:text-zinc-600">
+                            </div>
+                        </div>
+
+                        <!-- In modalità ACCOMMODATION_ONLY: budget Alloggio -->
+                        <div x-show="query.mode === 'ACCOMMODATION_ONLY'">
+                            <label class="block text-xs font-semibold text-zinc-300 mb-1 leading-tight" x-text="t('maxPriceHotel')">Max Alloggio (€)</label>
+                            <div class="relative">
+                                <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500 text-xs font-mono font-medium">€</span>
+                                <input type="number" x-model.number="query.max_price_hotel_eur" placeholder="es. 200" class="w-full input-dark rounded-xl pl-6 pr-2 py-2 text-sm text-center font-mono-num placeholder:text-zinc-600">
+                            </div>
+                        </div>
+                    </div>
+                </div>
