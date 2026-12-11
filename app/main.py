@@ -56,16 +56,15 @@ async def redirect_legacy_ui(path: str = ""):
 
 @app.get("/", response_class=HTMLResponse)
 async def root_index(request: Request):
-    # ARCHITETTURA: Rendering modulare Jinja2 server-side.
-    # Consente di comporre header, drawer, filtri, calendari e risultati da template dedicati,
-    # mantenendo inalterata la leggerezza del runtime Python senza l'overhead di framework JS complessi.
-    return templates.TemplateResponse("index.html", {
-        "request": request
-    }, headers={
-        "Cache-Control": "no-cache, no-store, must-revalidate",
-        "Pragma": "no-cache",
-        "Expires": "0"
-    })
+    html_content = templates.get_template("index.html").render({"request": request})
+    return HTMLResponse(
+        content=html_content,
+        headers={
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+            "Pragma": "no-cache",
+            "Expires": "0",
+        },
+    )
 
 # Connessione Redis resiliente con socket_connect_timeout esplicito per evitare attese lunghe a freddo su Windows
 redis_host = os.getenv('REDIS_HOST', 'localhost')
