@@ -119,9 +119,9 @@ def expand_atomic_queries(query: SearchQuery) -> list[SearchQuery]:
         nights_list = list(range(effective_nights, (effective_max_nights or effective_nights) + 1))
     else:
         dates = [x.strip() for x in query.date_from.split(",") if x.strip()]
-        if effective_date_to and not getattr(query, "flexible_dates", False):
+        if effective_date_to and not getattr(query, "flexible_dates", False) and dates:
             try:
-                d_from = datetime.strptime(query.date_from, "%Y-%m-%d")
+                d_from = datetime.strptime(dates[0], "%Y-%m-%d")
                 d_to = datetime.strptime(effective_date_to, "%Y-%m-%d")
                 delta_days = (d_to - d_from).days
                 if delta_days > 0:
@@ -280,7 +280,7 @@ def generate_combined_packages(deals: list[TravelDeal], query: SearchQuery) -> l
                 if fl.trip_type == "round_trip" and fl_nights != ht_nights:
                     continue
 
-                pkg_nights = ht_nights if fl.trip_type == "round_trip" else ht_nights
+                pkg_nights = ht_nights
                 tot_price = round(fl.price_eur + ht.price_eur, 2)
 
                 # In COMBINED mode, max_price_eur caps total bundle cost so cheap flights can offset higher-tier hotels.
