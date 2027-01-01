@@ -1,5 +1,6 @@
 import json
 import math
+import re
 from curl_cffi.requests import AsyncSession
 
 # Static city-center coordinates eliminate geocoding network calls and quota usage for major IATA hubs.
@@ -120,7 +121,7 @@ async def resolve_city_center_coordinates(
     if clean_target in KNOWN_CITY_CENTERS:
         return KNOWN_CITY_CENTERS[clean_target]
     for k, coords in KNOWN_CITY_CENTERS.items():
-        if k in clean_target or clean_target in k:
+        if re.search(rf"\b{re.escape(k)}\b", clean_target):
             return coords
 
     redis_key = f"travel:location_cache:{clean_target}"
@@ -171,7 +172,17 @@ async def resolve_city_center_coordinates(
                 lng = float(nom_data[0].get("lon"))
                 if redis_client:
                     try:
-                        val_to_cache = json.dumps({"latitude": lat, "longitude": lng})
+                        # Merge with any existing cached entry so OSM fallback never wipes Booking dest_id/dest_type.
+                        merged_payload = {}
+                        existing = redis_client.get(redis_key)
+                        if existing:
+                            existing_str = existing.decode("utf-8") if isinstance(existing, bytes) else existing
+                            parsed = json.loads(existing_str)
+                            if isinstance(parsed, dict):
+                                merged_payload.update(parsed)
+                        merged_payload["latitude"] = lat
+                        merged_payload["longitude"] = lng
+                        val_to_cache = json.dumps(merged_payload)
                         if hasattr(redis_client, "setex"):
                             redis_client.setex(redis_key, 60 * 86400, val_to_cache)
                         elif hasattr(redis_client, "set"):
@@ -203,7 +214,9 @@ async def resolve_booking_location(
             if cached:
                 cached_str = cached.decode("utf-8") if isinstance(cached, bytes) else cached
                 data = json.loads(cached_str)
-                return data.get("dest_id"), data.get("dest_type", "city")
+                # Only treat the entry as a Booking location hit when dest_id is populated (OSM-only entries lack it).
+                if data.get("dest_id"):
+                    return data.get("dest_id"), data.get("dest_type", "city")
         except Exception as e:
             print(f"Redis location cache read error: {e}")
 

@@ -84,7 +84,7 @@ def resolve_accommodation_vpn(target: str, raw_vpn: str = "AUTO") -> str:
     c = CITY_TO_COUNTRY.get(clean)
     if not c:
         for k, v in CITY_TO_COUNTRY.items():
-            if k in clean:
+            if re.search(rf"\b{re.escape(k)}\b", clean):
                 c = v
                 break
     if c and c != "IT":
@@ -194,88 +194,101 @@ class AccommodationAdapter:
                 
                 deals = []
                 for hotel in results:
-                    name = hotel.get("hotel_name")
-                    price = float(hotel.get("min_total_price", 0))
-                    
-                    if not name or price <= 0:
-                        continue
-                    
-                    hotel_budget = query.max_price_hotel_eur if query.max_price_hotel_eur is not None else (query.max_price_eur if query.mode == "ACCOMMODATION_ONLY" else None)
-                    if hotel_budget and price > hotel_budget:
-                        continue
-
-                    raw_dist = hotel.get("distance_to_cc") or hotel.get("distance")
-                    distance_km = float(raw_dist) if raw_dist is not None else None
-                    if query.max_distance_km is not None and distance_km is not None:
-                        if distance_km > query.max_distance_km:
+                    try:
+                        name = hotel.get("hotel_name")
+                        raw_price = hotel.get("min_total_price")
+                        if not name or raw_price is None:
+                            continue
+                        price = float(raw_price)
+                        if price <= 0:
+                            continue
+                        
+                        hotel_budget = query.max_price_hotel_eur if query.max_price_hotel_eur is not None else (query.max_price_eur if query.mode == "ACCOMMODATION_ONLY" else None)
+                        if hotel_budget and price > hotel_budget:
                             continue
 
-                    has_bf = bool(hotel.get("hotel_include_breakfast") == 1)
-                    if not has_bf:
-                        benefits = hotel.get("composite_price_breakdown", {}).get("benefits", [])
-                        for b in benefits:
-                            if "breakfast" in str(b.get("name", "")).lower():
-                                has_bf = True
-                                break
+                        raw_dist = hotel.get("distance_to_cc") if hotel.get("distance_to_cc") is not None else hotel.get("distance")
+                        distance_km = None
+                        if raw_dist is not None and str(raw_dist).strip() != "":
+                            try:
+                                distance_km = float(str(raw_dist).replace(",", "."))
+                            except ValueError:
+                                distance_km = None
+                        if query.max_distance_km is not None and distance_km is not None:
+                            if distance_km > query.max_distance_km:
+                                continue
 
-                    facilities_str = str(hotel.get("hotel_facilities") or "")
-                    facilities_set = set(facilities_str.split(",")) if facilities_str else set()
-                    facility_ids = {
-                        "wifi": "107",
-                        "parking": "2",
-                        "ac": "16",
-                        "pool": "433",
-                        "fitness": "11"
-                    }
-                    if query.facilities and facilities_set:
-                        skip_hotel = False
-                        for req_f in query.facilities:
-                            fid = facility_ids.get(req_f.lower().strip())
-                            if fid and fid not in facilities_set:
-                                skip_hotel = True
-                                break
-                        if skip_hotel:
-                            continue
+                        has_bf = bool(hotel.get("hotel_include_breakfast") == 1)
+                        if not has_bf:
+                            benefits = hotel.get("composite_price_breakdown", {}).get("benefits", [])
+                            for b in benefits:
+                                if "breakfast" in str(b.get("name", "")).lower():
+                                    has_bf = True
+                                    break
 
-                    stars = float(hotel.get("class") or 0.0) if hotel.get("class") else None
-                    review_score = float(hotel.get("review_score") or 0.0) if hotel.get("review_score") else None
-                    dist_formatted = hotel.get("distance_to_cc_formatted") or (f"{distance_km:.1f} km" if distance_km is not None else "")
-                    
-                    raw_url = hotel.get("url") or hotel.get("link")
-                    url = build_booking_hotel_link(raw_url, dest_id, dest_type, checkin, checkout, query.adults, query.rooms)
-                    
-                    ctx_base = f"{checkin} to {checkout} | {search_target.capitalize()} ({query.nights}N)"
-                    ctx_meta = []
-                    if dist_formatted:
-                        ctx_meta.append(f"{dist_formatted} to center")
-                    if stars:
-                        ctx_meta.append(f"{stars:g}★")
-                    if review_score:
-                        ctx_meta.append(f"Score {review_score}")
-                    if has_bf:
-                        ctx_meta.append("Breakfast")
+                        facilities_str = str(hotel.get("hotel_facilities") or "")
+                        facilities_set = set(facilities_str.split(",")) if facilities_str else set()
+                        facility_ids = {
+                            "wifi": "107",
+                            "parking": "2",
+                            "ac": "16",
+                            "pool": "433",
+                            "fitness": "11"
+                        }
+                        if query.facilities and facilities_set:
+                            skip_hotel = False
+                            for req_f in query.facilities:
+                                fid = facility_ids.get(req_f.lower().strip())
+                                if fid and fid not in facilities_set:
+                                    skip_hotel = True
+                                    break
+                            if skip_hotel:
+                                continue
 
-                    ctx = f"{ctx_base} • {' • '.join(ctx_meta)}" if ctx_meta else ctx_base
-                    hotel_vpn = resolve_accommodation_vpn(search_target, getattr(query, 'vpn_country', 'AUTO'))
-                    deals.append(TravelDeal(
-                        id=f"BKG_{hotel.get('hotel_id')}_{checkin}_{query.nights}N",
-                        provider="Booking.com Hotels",
-                        deal_type="accommodation",
-                        trip_type="single",
-                        matrix_context=ctx,
-                        price_eur=price,
-                        required_vpn_country=hotel_vpn,
-                        accommodation_name=name,
-                        deep_link=url,
-                        airbnb_deep_link=build_airbnb_benchmark_link(search_target, checkin, checkout, query.adults),
-                        distance_to_center_km=distance_km,
-                        stars=stars,
-                        has_breakfast=True if query.breakfast_included else has_bf,
-                        review_score=review_score
-                    ))
+                        raw_class = hotel.get("class")
+                        stars = float(raw_class) if raw_class else None
+                        raw_review = hotel.get("review_score")
+                        review_score = float(raw_review) if raw_review else None
+                        dist_formatted = hotel.get("distance_to_cc_formatted") or (f"{distance_km:.1f} km" if distance_km is not None else "")
+                        
+                        raw_url = hotel.get("url") or hotel.get("link")
+                        url = build_booking_hotel_link(raw_url, dest_id, dest_type, checkin, checkout, query.adults, query.rooms)
+                        
+                        ctx_base = f"{checkin} to {checkout} | {search_target.capitalize()} ({query.nights}N)"
+                        ctx_meta = []
+                        if dist_formatted:
+                            ctx_meta.append(f"{dist_formatted} to center")
+                        if stars:
+                            ctx_meta.append(f"{stars:g}★")
+                        if review_score:
+                            ctx_meta.append(f"Score {review_score}")
+                        if has_bf:
+                            ctx_meta.append("Breakfast")
 
-                    if len(deals) >= 15:
-                        break
+                        ctx = f"{ctx_base} • {' • '.join(ctx_meta)}" if ctx_meta else ctx_base
+                        hotel_vpn = resolve_accommodation_vpn(search_target, getattr(query, 'vpn_country', 'AUTO'))
+                        deals.append(TravelDeal(
+                            id=f"BKG_{hotel.get('hotel_id')}_{checkin}_{query.nights}N",
+                            provider="Booking.com Hotels",
+                            deal_type="accommodation",
+                            trip_type="single",
+                            matrix_context=ctx,
+                            price_eur=price,
+                            required_vpn_country=hotel_vpn,
+                            accommodation_name=name,
+                            deep_link=url,
+                            airbnb_deep_link=build_airbnb_benchmark_link(search_target, checkin, checkout, query.adults),
+                            distance_to_center_km=distance_km,
+                            stars=stars,
+                            has_breakfast=True if query.breakfast_included else has_bf,
+                            review_score=review_score
+                        ))
+
+                        if len(deals) >= 15:
+                            break
+                    except Exception as ex:
+                        print(f"Error parsing hotel offer: {ex}")
+                        continue
                 
                 return deals
         except Exception as e:
@@ -314,18 +327,25 @@ class AccommodationAdapter:
         rooms = max(1, query.rooms or 1)
         cache_key = f"airbnb:cache:v2:{search_target.lower().strip()}:{checkin}:{checkout}:{adults}:{rooms}"
 
+        hotel_budget = query.max_price_hotel_eur if query.max_price_hotel_eur is not None else (query.max_price_eur if query.mode == "ACCOMMODATION_ONLY" else None)
+
+        def _filter_airbnb_deals(raw_deals: list[TravelDeal]) -> list[TravelDeal]:
+            filtered = raw_deals
+            if hotel_budget:
+                filtered = [d for d in filtered if d.price_eur <= hotel_budget]
+            if query.max_distance_km is not None:
+                filtered = [
+                    d for d in filtered
+                    if d.distance_to_center_km is not None and d.distance_to_center_km <= query.max_distance_km
+                ]
+            return filtered[:15]
+
         if redis_client:
             try:
                 cached_data = redis_client.get(cache_key)
                 if cached_data:
                     cached_list = json.loads(cached_data)
-                    deals = [TravelDeal(**d) for d in cached_list]
-                    hotel_budget = query.max_price_hotel_eur if query.max_price_hotel_eur is not None else (query.max_price_eur if query.mode == "ACCOMMODATION_ONLY" else None)
-                    if hotel_budget:
-                        deals = [d for d in deals if d.price_eur <= hotel_budget]
-                    if query.max_distance_km is not None:
-                        deals = [d for d in deals if d.distance_to_center_km is not None and d.distance_to_center_km <= query.max_distance_km]
-                    return deals
+                    return _filter_airbnb_deals([TravelDeal(**d) for d in cached_list])
             except Exception as e:
                 print(f"Redis Airbnb cache read error: {e}")
 
@@ -426,10 +446,6 @@ class AccommodationAdapter:
                     if price <= 0:
                         continue
 
-                    hotel_budget = query.max_price_hotel_eur if query.max_price_hotel_eur is not None else (query.max_price_eur if query.mode == "ACCOMMODATION_ONLY" else None)
-                    if hotel_budget and price > hotel_budget:
-                        continue
-
                     # Scale Haversine distance by a 1.15 urban circuity factor so radius checks approximate street travel.
                     dsl_loc = (item.get("demandStayListing") or {}).get("location") or {}
                     coord = dsl_loc.get("coordinate") or {}
@@ -449,11 +465,6 @@ class AccommodationAdapter:
                             dist_km = round(raw_dist, 2)
                         except Exception:
                             dist_km = None
-
-                    # Drop listings lacking coordinates when max_distance_km is active to eliminate suburban false positives.
-                    if query.max_distance_km is not None:
-                        if dist_km is None or dist_km > query.max_distance_km:
-                            continue
 
                     name = ""
                     name_loc = item.get("nameLocalized")
@@ -501,9 +512,7 @@ class AccommodationAdapter:
                         review_score=r_score
                     ))
 
-                    if len(deals) >= 15:
-                        break
-
+            # Persist unfiltered listings in Redis so restrictive budget/distance filters never poison subsequent searches.
             if deals and redis_client:
                 try:
                     serialized = json.dumps([d.model_dump() for d in deals])
@@ -512,7 +521,7 @@ class AccommodationAdapter:
                 except Exception as e:
                     print(f"Redis Airbnb cache write error: {e}")
 
-            return deals
+            return _filter_airbnb_deals(deals)
         except Exception as e:
             print(f"Airbnb Scraper Error: {e}")
             return []

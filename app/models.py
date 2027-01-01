@@ -33,34 +33,38 @@ class SearchQuery(BaseModel):
         # Optional date_from_end/date_to_end keep single-date queries backward compatible while rejecting inverted bounds.
         d_from = None
         if self.date_from:
+            self.date_from = self.date_from.strip()
             try:
-                d_from = datetime.strptime(self.date_from.strip(), "%Y-%m-%d")
-            except ValueError:
-                raise ValueError("date_from must follow YYYY-MM-DD format")
+                d_from = datetime.strptime(self.date_from, "%Y-%m-%d")
+            except ValueError as err:
+                raise ValueError("date_from must follow YYYY-MM-DD format") from err
 
         if self.date_from_end:
+            self.date_from_end = self.date_from_end.strip()
             try:
-                d_from_end = datetime.strptime(self.date_from_end.strip(), "%Y-%m-%d")
-            except ValueError:
-                raise ValueError("date_from_end must follow YYYY-MM-DD format")
+                d_from_end = datetime.strptime(self.date_from_end, "%Y-%m-%d")
+            except ValueError as err:
+                raise ValueError("date_from_end must follow YYYY-MM-DD format") from err
             if d_from and d_from_end < d_from:
                 raise ValueError("date_from_end cannot be earlier than date_from")
         
         d_to = None
         if self.date_to:
+            self.date_to = self.date_to.strip()
             try:
-                d_to = datetime.strptime(self.date_to.strip(), "%Y-%m-%d")
-            except ValueError:
-                raise ValueError("date_to must follow YYYY-MM-DD format")
+                d_to = datetime.strptime(self.date_to, "%Y-%m-%d")
+            except ValueError as err:
+                raise ValueError("date_to must follow YYYY-MM-DD format") from err
             
             if d_from and d_to < d_from:
                 raise ValueError("date_to cannot be earlier than date_from")
 
         if self.date_to_end:
+            self.date_to_end = self.date_to_end.strip()
             try:
-                d_to_end = datetime.strptime(self.date_to_end.strip(), "%Y-%m-%d")
-            except ValueError:
-                raise ValueError("date_to_end must follow YYYY-MM-DD format")
+                d_to_end = datetime.strptime(self.date_to_end, "%Y-%m-%d")
+            except ValueError as err:
+                raise ValueError("date_to_end must follow YYYY-MM-DD format") from err
             if d_to and d_to_end < d_to:
                 raise ValueError("date_to_end cannot be earlier than date_to")
 
