@@ -152,11 +152,12 @@ async def search(query: SearchQuery, save_history: bool = True, force_live: bool
         fac_flag = "-".join(sorted([f.lower().strip() for f in atomic_q.facilities])) if atomic_q.facilities else "none"
         hc_flag = (atomic_q.hotel_city or "").upper()
         vpn_flag = (getattr(atomic_q, "vpn_country", "IT") or "IT").upper()
+        ord_flag = (atomic_q.order_by or "popularity").lower().strip()
         
         cache_key = (
             f"search:v7:{atomic_q.mode}:{tt_flag}:{atomic_q.origin or 'ANY'}:{atomic_q.destination or 'ANY'}:{hc_flag}:"
             f"VPN{vpn_flag}:{atomic_q.date_from}:N{atomic_q.nights}:A{atomic_q.adults}:R{atomic_q.rooms}:"
-            f"D{d_flag}:M{m_flag}:MH{mh_flag}:S{s_flag}:DK{dk_flag}:BF{bf_flag}:BT{bt_flag}:F{fac_flag}"
+            f"D{d_flag}:M{m_flag}:MH{mh_flag}:S{s_flag}:DK{dk_flag}:BF{bf_flag}:BT{bt_flag}:F{fac_flag}:O{ord_flag}"
         )
 
         cached_data = None if force_live else redis_client.get(cache_key)
@@ -190,7 +191,8 @@ async def search(query: SearchQuery, save_history: bool = True, force_live: bool
         async with sem:
             fresh_deals: list[TravelDeal] = []
             try:
-                if atomic_q.mode in ["FLIGHT_ONLY", "COMBINED"]:
+                has_paid_quota = get_quota_status(redis_client).get("remaining", 0) > 0
+                if atomic_q.mode in ["FLIGHT_ONLY", "COMBINED"] and has_paid_quota:
                     f_deals = await flight_adapter.fetch_skyscanner(
                         atomic_q,
                         redis_client=redis_client,
@@ -198,17 +200,23 @@ async def search(query: SearchQuery, save_history: bool = True, force_live: bool
                     )
                     fresh_deals.extend(f_deals)
                 if atomic_q.mode in ["ACCOMMODATION_ONLY", "COMBINED"]:
-                    booking_task = accommodation_adapter.fetch_booking(
-                        atomic_q,
-                        redis_client=redis_client,
-                        http_session=shared_http_session,
-                    )
+                    # Re-check quota before paid Booking fetch; zero-quota Airbnb still runs if budget hit zero mid-batch.
+                    has_paid_quota = get_quota_status(redis_client).get("remaining", 0) > 0
                     airbnb_task = accommodation_adapter.fetch_airbnb(
                         atomic_q,
                         redis_client=redis_client,
                         http_session=shared_http_session,
                     )
-                    bkg_res, abnb_res = await asyncio.gather(booking_task, airbnb_task, return_exceptions=True)
+                    if has_paid_quota:
+                        booking_task = accommodation_adapter.fetch_booking(
+                            atomic_q,
+                            redis_client=redis_client,
+                            http_session=shared_http_session,
+                        )
+                        bkg_res, abnb_res = await asyncio.gather(booking_task, airbnb_task, return_exceptions=True)
+                    else:
+                        bkg_res = []
+                        abnb_res = (await asyncio.gather(airbnb_task, return_exceptions=True))[0]
 
                     if isinstance(bkg_res, list):
                         fresh_deals.extend(bkg_res)
@@ -252,7 +260,10 @@ async def search(query: SearchQuery, save_history: bool = True, force_live: bool
         if d.deal_type == "flight" and d.departure_time:
             ctx_clean = (d.matrix_context or "").split(" (")[0].strip()
             ret_time = d.return_departure_time or ""
-            slot_key = f"{ctx_clean}_{d.departure_time}_{ret_time}"
+            slot_key = (
+                f"{ctx_clean}_{d.origin or ''}_{d.destination or ''}_"
+                f"{d.return_origin or ''}_{d.return_destination or ''}_{d.departure_time}_{ret_time}"
+            )
             carrier_clean = (d.sub_provider or "").split(" (")[0].strip()
             
             if slot_key not in codeshare_flights:

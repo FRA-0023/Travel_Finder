@@ -9,11 +9,11 @@ def extract_deal_date(deal: TravelDeal) -> str | None:
     return m.group(1) if m else None
 
 def expand_atomic_queries(query: SearchQuery) -> list[SearchQuery]:
-    origins = [x.strip() for x in query.origin.split(",") if x.strip()]
+    origins = [x.strip() for x in (query.origin or "").split(",") if x.strip()]
     if not origins and query.mode == "ACCOMMODATION_ONLY":
         origins = [None]
         
-    destinations = [x.strip() for x in query.destination.split(",") if x.strip()]
+    destinations = [x.strip() for x in (query.destination or "").split(",") if x.strip()]
     if not destinations and query.hotel_city:
         destinations = [query.hotel_city]
     elif not destinations:

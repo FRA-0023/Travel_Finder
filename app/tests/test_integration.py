@@ -997,5 +997,342 @@ def test_booking_adapter_parsing_and_context():
     run_async(_test())
 
 
+def test_osm_location_cache_does_not_break_booking_location():
+    import json
+    from unittest.mock import AsyncMock, MagicMock
+    from app.main import redis_client
+    from app.services.locations import resolve_booking_location
+
+    async def _test():
+        cache_key = "travel:location_cache:verona_audit_test"
+        redis_client.set(cache_key, json.dumps({"latitude": 45.4384, "longitude": 10.9916}))
+
+        loc_resp = MagicMock()
+        loc_resp.raise_for_status = MagicMock()
+        loc_resp.json.return_value = [
+            {"dest_id": "-132083", "dest_type": "city", "latitude": 45.4384, "longitude": 10.9916}
+        ]
+        mock_session = AsyncMock()
+        mock_session.get.return_value = loc_resp
+
+        dest_id, dest_type = await resolve_booking_location(
+            "verona_audit_test", mock_session, {}, "booking-com.p.rapidapi.com", redis_client
+        )
+        assert dest_id == "-132083"
+        assert dest_type == "city"
+        assert mock_session.get.await_count == 1
+    run_async(_test())
+
+
+def test_flight_and_airbnb_caches_store_unfiltered_deals():
+    import base64
+    import json
+    from unittest.mock import AsyncMock, MagicMock, patch
+    from app.adapters.accommodations import AccommodationAdapter
+    from app.adapters.flights import FlightAdapter
+    from app.main import redis_client
+
+    async def _test():
+        flight_resp = MagicMock()
+        flight_resp.raise_for_status = MagicMock()
+        flight_resp.json.return_value = {
+            "flightOffers": [
+                {
+                    "token": "T_CHEAP",
+                    "priceBreakdown": {"total": {"units": 40, "nanos": 0}},
+                    "segments": [{
+                        "legs": [{
+                            "carriersData": [{"name": "Ryanair"}],
+                            "flightInfo": {"flightNumber": "FR100"},
+                            "departureTime": "2026-12-01T08:00:00",
+                            "departureAirport": {"code": "BGY"},
+                            "arrivalAirport": {"code": "BCN"},
+                        }]
+                    }],
+                },
+                {
+                    "token": "T_PRICEY",
+                    "priceBreakdown": {"total": {"units": 120, "nanos": 0}},
+                    "segments": [{
+                        "legs": [{
+                            "carriersData": [{"name": "Vueling"}],
+                            "flightInfo": {"flightNumber": "VY200"},
+                            "departureTime": "2026-12-01T14:00:00",
+                            "departureAirport": {"code": "BGY"},
+                            "arrivalAirport": {"code": "BCN"},
+                        }]
+                    }],
+                },
+            ]
+        }
+        flight_session = AsyncMock()
+        flight_session.get.return_value = flight_resp
+
+        fl_adapter = FlightAdapter()
+        q_tight = SearchQuery(
+            mode="FLIGHT_ONLY", origin="BGY", destination="BCN", date_from="2026-12-01", max_price_eur=60.0
+        )
+        q_wide = SearchQuery(
+            mode="FLIGHT_ONLY", origin="BGY", destination="BCN", date_from="2026-12-01"
+        )
+        with patch("app.adapters.flights.settings.rapidapi_key", "dummy-key"):
+            deals_tight = await fl_adapter._fetch_single_leg(
+                "BGY", "BCN", "2026-12-01", q_tight, redis_client=redis_client, http_session=flight_session
+            )
+            deals_wide = await fl_adapter._fetch_single_leg(
+                "BGY", "BCN", "2026-12-01", q_wide, redis_client=redis_client, http_session=flight_session
+            )
+        assert len(deals_tight) == 1
+        assert len(deals_wide) == 2
+        assert flight_session.get.await_count == 1
+
+        id_1 = base64.b64encode(b"DemandStayListing:500001").decode()
+        id_2 = base64.b64encode(b"DemandStayListing:500002").decode()
+        mock_payload = {
+            "niobeClientData": [[
+                "StaysSearch:{}",
+                {
+                    "data": {
+                        "presentation": {
+                            "staysSearch": {
+                                "results": {
+                                    "searchResults": [
+                                        {
+                                            "demandStayListing": {
+                                                "id": id_1,
+                                                "location": {"coordinate": {"latitude": 52.3704, "longitude": 4.8950}},
+                                            },
+                                            "nameLocalized": {"localizedStringWithTranslationPreference": "Central Loft"},
+                                            "structuredDisplayPrice": {"primaryLine": {"price": "90 € in totale"}},
+                                        },
+                                        {
+                                            "demandStayListing": {
+                                                "id": id_2,
+                                                "location": {"coordinate": {"latitude": 52.3855, "longitude": 4.8346}},
+                                            },
+                                            "nameLocalized": {"localizedStringWithTranslationPreference": "West Studio"},
+                                            "structuredDisplayPrice": {"primaryLine": {"price": "200 € in totale"}},
+                                        },
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+            ]]
+        }
+        abnb_resp = MagicMock()
+        abnb_resp.status_code = 200
+        abnb_resp.text = f'<html><script id="data-deferred-state-0">{json.dumps(mock_payload)}</script></html>'
+        abnb_session = AsyncMock()
+        abnb_session.get.return_value = abnb_resp
+
+        acc_adapter = AccommodationAdapter()
+        q_abnb_tight = SearchQuery(
+            mode="ACCOMMODATION_ONLY",
+            hotel_city="Amsterdam",
+            date_from="2026-12-05",
+            nights=2,
+            max_price_hotel_eur=100.0,
+            max_distance_km=2.0,
+        )
+        q_abnb_wide = SearchQuery(
+            mode="ACCOMMODATION_ONLY",
+            hotel_city="Amsterdam",
+            date_from="2026-12-05",
+            nights=2,
+        )
+        abnb_tight = await acc_adapter.fetch_airbnb(q_abnb_tight, redis_client=redis_client, http_session=abnb_session)
+        abnb_wide = await acc_adapter.fetch_airbnb(q_abnb_wide, redis_client=redis_client, http_session=abnb_session)
+        assert len(abnb_tight) == 1
+        assert len(abnb_wide) == 2
+        assert abnb_session.get.await_count == 1
+    run_async(_test())
+
+
+def test_word_boundary_city_and_vpn_matching():
+    from unittest.mock import AsyncMock, MagicMock
+    from app.adapters.accommodations import resolve_accommodation_vpn
+    from app.services.locations import KNOWN_CITY_CENTERS, resolve_city_center_coordinates
+
+    async def _test():
+        # "Venice Mestre" must resolve to Venice, not Nice (which appears earlier in KNOWN_CITY_CENTERS).
+        lat_v, lng_v = await resolve_city_center_coordinates("Venice Mestre")
+        assert (lat_v, lng_v) == KNOWN_CITY_CENTERS["venice"]
+
+        # "Agrigento" must not falsely match "gent" (Ghent, Belgium).
+        nom_resp = MagicMock()
+        nom_resp.status_code = 200
+        nom_resp.json.return_value = []
+        mock_session = AsyncMock()
+        mock_session.get.return_value = nom_resp
+        lat_a, lng_a = await resolve_city_center_coordinates("Agrigento", session=mock_session)
+        assert (lat_a, lng_a) == (None, None)
+        assert resolve_accommodation_vpn("Agrigento", "AUTO") != "BE"
+    run_async(_test())
+
+
+def test_flight_leg_inflight_deduplication():
+    from unittest.mock import AsyncMock, MagicMock, patch
+    from app.adapters.flights import FlightAdapter
+    from app.main import redis_client
+
+    async def _test():
+        call_count = 0
+
+        async def slow_get(*args, **kwargs):
+            nonlocal call_count
+            call_count += 1
+            await asyncio.sleep(0.05)
+            resp = MagicMock()
+            resp.raise_for_status = MagicMock()
+            resp.json.return_value = {
+                "flightOffers": [{
+                    "token": "T_DEDUP",
+                    "priceBreakdown": {"total": {"units": 55, "nanos": 0}},
+                    "segments": [{
+                        "legs": [{
+                            "carriersData": [{"name": "Ryanair"}],
+                            "flightInfo": {"flightNumber": "FR777"},
+                            "departureTime": "2026-12-10T09:00:00",
+                            "departureAirport": {"code": "MXP"},
+                            "arrivalAirport": {"code": "MAD"},
+                        }]
+                    }],
+                }]
+            }
+            return resp
+
+        mock_session = AsyncMock()
+        mock_session.get.side_effect = slow_get
+        adapter = FlightAdapter()
+        q = SearchQuery(mode="FLIGHT_ONLY", origin="MXP", destination="MAD", date_from="2026-12-10")
+
+        with patch("app.adapters.flights.settings.rapidapi_key", "dummy-key"):
+            r1, r2 = await asyncio.gather(
+                adapter._fetch_single_leg("MXP", "MAD", "2026-12-10", q, redis_client=redis_client, http_session=mock_session),
+                adapter._fetch_single_leg("MXP", "MAD", "2026-12-10", q, redis_client=redis_client, http_session=mock_session),
+            )
+        assert len(r1) == 1 and len(r2) == 1
+        assert call_count == 1
+    run_async(_test())
+
+
+def test_booking_adapter_survives_malformed_hotel_entry():
+    from unittest.mock import AsyncMock, MagicMock, patch
+    from app.adapters.accommodations import AccommodationAdapter
+
+    loc_resp = MagicMock()
+    loc_resp.raise_for_status = MagicMock()
+    loc_resp.json.return_value = [{"dest_id": "-2222", "dest_type": "city", "latitude": 45.46, "longitude": 9.19}]
+
+    hotel_resp = MagicMock()
+    hotel_resp.raise_for_status = MagicMock()
+    hotel_resp.json.return_value = {
+        "result": [
+            {"hotel_id": 1, "hotel_name": "Broken Price Hotel", "min_total_price": None},
+            {
+                "hotel_id": 2,
+                "hotel_name": "Center Zero Dist Hotel",
+                "min_total_price": 140.0,
+                "distance_to_cc": 0,
+                "class": 4,
+                "review_score": 8.9,
+            },
+        ]
+    }
+    mock_session = AsyncMock()
+    mock_session.get.side_effect = [loc_resp, hotel_resp]
+    adapter = AccommodationAdapter()
+    q = SearchQuery(mode="ACCOMMODATION_ONLY", hotel_city="Milano", date_from="2026-12-12", nights=2, adults=1)
+
+    async def _test():
+        with patch("app.adapters.accommodations.settings.rapidapi_key", "dummy-key"):
+            deals = await adapter.fetch_booking(q, redis_client=None, http_session=mock_session)
+            assert len(deals) == 1
+            assert deals[0].accommodation_name == "Center Zero Dist Hotel"
+            assert deals[0].distance_to_center_km == 0.0
+    run_async(_test())
+
+
+def test_null_origin_destination_and_codeshare_route_isolation():
+    from unittest.mock import AsyncMock, patch
+
+    async def _test():
+        with patch("app.adapters.accommodations.settings.rapidapi_key", ""), \
+             patch("app.main.accommodation_adapter.fetch_airbnb", new=AsyncMock(return_value=[])):
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+                res = await client.post(
+                    "/api/v1/search/?save_history=false&force_live=true",
+                    json={
+                        "mode": "ACCOMMODATION_ONLY",
+                        "origin": None,
+                        "destination": None,
+                        "hotel_city": "Bergamo",
+                        "date_from": " 2026-12-15 ",
+                        "nights": 2,
+                    },
+                )
+                assert res.status_code == 200
+
+        # Two round-trip flights from different airports (CRL vs BRU) at identical times must remain distinct.
+        rt_crl = TravelDeal(
+            id="RT_CRL",
+            provider="Direct Carriers A/R (0% Markup)",
+            sub_provider="Ryanair",
+            deal_type="flight",
+            trip_type="round_trip",
+            matrix_context="2026-12-15 ➔ 2026-12-17 (2N A/R)",
+            price_eur=60.0,
+            departure_time="08:30",
+            return_departure_time="20:15",
+            origin="CRL",
+            destination="BGY",
+            return_origin="BGY",
+            return_destination="CRL",
+            deep_link="https://ryanair.com/crl",
+        )
+        rt_bru = TravelDeal(
+            id="RT_BRU",
+            provider="Direct Carriers A/R (0% Markup)",
+            sub_provider="Brussels Airlines",
+            deal_type="flight",
+            trip_type="round_trip",
+            matrix_context="2026-12-15 ➔ 2026-12-17 (2N A/R)",
+            price_eur=90.0,
+            departure_time="08:30",
+            return_departure_time="20:15",
+            origin="BRU",
+            destination="BGY",
+            return_origin="BGY",
+            return_destination="BRU",
+            deep_link="https://brusselsairlines.com/bru",
+        )
+
+        async def fake_fetch(atomic_q, redis_client=None, http_session=None):
+            return [rt_crl] if atomic_q.origin == "CRL" else [rt_bru]
+
+        with patch("app.main.flight_adapter.fetch_skyscanner", side_effect=fake_fetch):
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+                res = await client.post(
+                    "/api/v1/search/?save_history=false&force_live=true",
+                    json={
+                        "mode": "FLIGHT_ONLY",
+                        "trip_type": "ROUND_TRIP",
+                        "origin": "CRL, BRU",
+                        "destination": "BGY",
+                        "date_from": "2026-12-15",
+                        "nights": 2,
+                    },
+                )
+                assert res.status_code == 200
+                deals = res.json()["deals"]
+                assert len(deals) == 2
+                origins = {d["origin"] for d in deals}
+                assert origins == {"CRL", "BRU"}
+    run_async(_test())
+
+
+
 
 

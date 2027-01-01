@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 import asyncio
 import json
 from contextlib import asynccontextmanager
+from weakref import WeakKeyDictionary
 from curl_cffi.requests import AsyncSession
 
 
@@ -215,6 +216,18 @@ def format_location_code(raw_code: str) -> str:
     return f"{c}.AIRPORT"
 
 class FlightAdapter:
+    def __init__(self):
+        self._loop_locks: WeakKeyDictionary[asyncio.AbstractEventLoop, dict[str, asyncio.Lock]] = WeakKeyDictionary()
+
+    def _get_leg_lock(self, cache_key: str) -> asyncio.Lock:
+        loop = asyncio.get_running_loop()
+        locks = self._loop_locks.setdefault(loop, {})
+        lock = locks.get(cache_key)
+        if lock is None:
+            lock = asyncio.Lock()
+            locks[cache_key] = lock
+        return lock
+
     async def _fetch_single_leg(
         self,
         origin: str,
@@ -269,146 +282,148 @@ class FlightAdapter:
         is_direct_requested = getattr(query, "direct_flights_only", True)
         leg_cache_key = f"flight_leg:v2:{from_code}:{to_code}:{date_from}:A{query.adults}:D{1 if is_direct_requested else 0}:VPN{active_vpn}"
 
-        # Cache each one-way leg independently by route, date, passengers, direct flag, and POS
-        # so dual-range searches reuse legs across combinations (e.g., 6 outbound + 6 return = 12 API calls instead of 72).
-        if redis_client:
+        # Coalesce concurrent requests for the same leg so dual-range sweeps do not fire duplicate RapidAPI calls.
+        async with self._get_leg_lock(leg_cache_key):
+            # Cache each one-way leg independently by route, date, passengers, direct flag, and POS
+            # so dual-range searches reuse legs across combinations (e.g., 6 outbound + 6 return = 12 API calls instead of 72).
+            if redis_client:
+                try:
+                    cached_leg = redis_client.get(leg_cache_key)
+                    if cached_leg:
+                        raw_str = cached_leg.decode('utf-8') if isinstance(cached_leg, bytes) else cached_leg
+                        cached_data = json.loads(raw_str)
+                        cached_deals = [TravelDeal(**d) for d in cached_data]
+                        if query.max_price_eur:
+                            cached_deals = [d for d in cached_deals if d.price_eur <= query.max_price_eur]
+                        return cached_deals
+                except Exception as ce:
+                    print(f"Error reading flight leg cache: {ce}")
+
+            headers = {
+                "X-RapidAPI-Key": settings.rapidapi_key,
+                "X-RapidAPI-Host": settings.rapidapi_booking_host
+            }
+            
             try:
-                cached_leg = redis_client.get(leg_cache_key)
-                if cached_leg:
-                    raw_str = cached_leg.decode('utf-8') if isinstance(cached_leg, bytes) else cached_leg
-                    cached_data = json.loads(raw_str)
-                    cached_deals = [TravelDeal(**d) for d in cached_data]
-                    if query.max_price_eur:
-                        cached_deals = [d for d in cached_deals if d.price_eur <= query.max_price_eur]
-                    return cached_deals
-            except Exception as ce:
-                print(f"Error reading flight leg cache: {ce}")
+                async with _use_or_create_session(http_session) as session:
+                    url = f"https://{settings.rapidapi_booking_host}/v1/flights/search"
 
-        headers = {
-            "X-RapidAPI-Key": settings.rapidapi_key,
-            "X-RapidAPI-Host": settings.rapidapi_booking_host
-        }
-        
-        try:
-            async with _use_or_create_session(http_session) as session:
-                url = f"https://{settings.rapidapi_booking_host}/v1/flights/search"
+                    # Booking's CHEAPEST sort fills the first page with 1-2 stop itineraries and crowds out nonstop options;
+                    # use BEST when direct flights are requested so nonstop fares surface first.
+                    order_by_val = "BEST" if is_direct_requested else "CHEAPEST"
 
-                # Booking's CHEAPEST sort fills the first page with 1-2 stop itineraries and crowds out nonstop options;
-                # use BEST when direct flights are requested so nonstop fares surface first.
-                order_by_val = "BEST" if is_direct_requested else "CHEAPEST"
+                    pos_info = POS_CONFIG.get(active_vpn, POS_CONFIG["IT"])
+                    cand_locale = pos_info.get("locale", "it")
+                    api_locale = cand_locale if cand_locale in BOOKING_VALID_LOCALES else "it"
 
-                pos_info = POS_CONFIG.get(active_vpn, POS_CONFIG["IT"])
-                cand_locale = pos_info.get("locale", "it")
-                api_locale = cand_locale if cand_locale in BOOKING_VALID_LOCALES else "it"
+                    search_params = {
+                        "depart_date": date_from,
+                        "from_code": from_code,
+                        "to_code": to_code,
+                        "locale": api_locale,
+                        "page_number": "0",
+                        "currency": "EUR",
+                        "adults": str(query.adults),
+                        "order_by": order_by_val,
+                        "flight_type": "ONEWAY",
+                        "cabin_class": "ECONOMY"
+                    }
+                    
+                    response = await session.get(url, params=search_params, headers=headers, timeout=15)
+                    response.raise_for_status()
 
-                search_params = {
-                    "depart_date": date_from,
-                    "from_code": from_code,
-                    "to_code": to_code,
-                    "locale": api_locale,
-                    "page_number": "0",
-                    "currency": "EUR",
-                    "adults": str(query.adults),
-                    "order_by": order_by_val,
-                    "flight_type": "ONEWAY",
-                    "cabin_class": "ECONOMY"
-                }
-                
-                response = await session.get(url, params=search_params, headers=headers, timeout=15)
-                response.raise_for_status()
+                    if redis_client:
+                        increment_quota(redis_client, 1)
 
-                if redis_client:
-                    increment_quota(redis_client, 1)
-
-                data = response.json()
-                deals = []
-                for offer in data.get("flightOffers", [])[:30]:
-                    try:
-                        price = offer["priceBreakdown"]["total"]["units"] + (offer["priceBreakdown"]["total"]["nanos"] / 1e9)
-                        if price <= 0:
-                            continue
-                        if query.max_price_eur and price > query.max_price_eur:
-                            continue
+                    data = response.json()
+                    deals = []
+                    for offer in data.get("flightOffers", [])[:30]:
+                        try:
+                            price = offer["priceBreakdown"]["total"]["units"] + (offer["priceBreakdown"]["total"]["nanos"] / 1e9)
+                            if price <= 0:
+                                continue
+                                
+                            seg = offer.get("segments", [{}])[0]
+                            legs = seg.get("legs", [])
+                            if not legs:
+                                continue
+                            first_leg = legs[0]
+                            last_leg = legs[-1]
+                            is_direct = len(legs) == 1
                             
-                        seg = offer.get("segments", [{}])[0]
-                        legs = seg.get("legs", [])
-                        if not legs:
-                            continue
-                        first_leg = legs[0]
-                        last_leg = legs[-1]
-                        is_direct = len(legs) == 1
-                        
-                        if is_direct_requested and not is_direct:
-                            continue
-                        
-                        carriers = first_leg.get("carriersData", [{}])
-                        airline = carriers[0].get("name") if carriers and carriers[0].get("name") else "Airline"
-                        flight_num = first_leg.get("flightInfo", {}).get("flightNumber", f"FLIGHT-{str(offer.get('token'))[:5]}")
-                        depart_time = first_leg.get("departureTime", "")[:16].split("T")[-1] if "T" in first_leg.get("departureTime", "") else ""
-                        
-                        actual_dep = (first_leg.get("departureAirport", {}).get("code") or o_clean).strip().upper()[:3]
-                        actual_arr = (last_leg.get("arrivalAirport", {}).get("code") or d_clean).strip().upper()[:3]
-                        
-                        arr_country = AIRPORT_TO_COUNTRY.get(actual_arr, dest_country)
-                        deal_vpn = arr_country if raw_vpn.upper() in ("AUTO", "DEST") and arr_country in POS_CONFIG and arr_country != "IT" else active_vpn
+                            if is_direct_requested and not is_direct:
+                                continue
+                            
+                            carriers = first_leg.get("carriersData", [{}])
+                            airline = carriers[0].get("name") if carriers and carriers[0].get("name") else "Airline"
+                            flight_num = first_leg.get("flightInfo", {}).get("flightNumber", f"FLIGHT-{str(offer.get('token'))[:5]}")
+                            depart_time = first_leg.get("departureTime", "")[:16].split("T")[-1] if "T" in first_leg.get("departureTime", "") else ""
+                            
+                            actual_dep = (first_leg.get("departureAirport", {}).get("code") or o_clean).strip().upper()[:3]
+                            actual_arr = (last_leg.get("arrivalAirport", {}).get("code") or d_clean).strip().upper()[:3]
+                            
+                            arr_country = AIRPORT_TO_COUNTRY.get(actual_arr, dest_country)
+                            deal_vpn = arr_country if raw_vpn.upper() in ("AUTO", "DEST") and arr_country in POS_CONFIG and arr_country != "IT" else active_vpn
 
-                        stops_str = ""
-                        if not is_direct:
-                            stop_airports = [
-                                leg.get("arrivalAirport", {}).get("code")
-                                for leg in legs[:-1]
-                                if leg.get("arrivalAirport", {}).get("code")
-                            ]
-                            stop_label = f" via {', '.join(stop_airports)}" if stop_airports else ""
-                            stops_str = f" ({len(legs)-1} scalo{stop_label})"
-                        
-                        direct_link = build_direct_airline_link(
-                            airline,
-                            actual_dep,
-                            actual_arr,
-                            date_from,
-                            query.adults,
-                            flight_num,
-                            is_direct=is_direct,
-                            vpn_country=deal_vpn
-                        )
-                        ctx = f"{date_from} | {actual_dep} -> {actual_arr}"
-                        
-                        deals.append(TravelDeal(
-                            id=offer.get("token", f"{date_from}_{actual_dep}_{actual_arr}_{flight_num}_{active_vpn}"),
-                            provider="Direct Carrier (0% Markup)",
-                            sub_provider=airline,
-                            deal_type="flight",
-                            trip_type="oneway",
-                            matrix_context=ctx,
-                            price_eur=float(price),
-                            required_vpn_country=deal_vpn,
-                            flight_number=f"{airline} {flight_num}{stops_str}",
-                            departure_time=depart_time,
-                            origin=actual_dep,
-                            destination=actual_arr,
-                            deep_link=direct_link
-                        ))
+                            stops_str = ""
+                            if not is_direct:
+                                stop_airports = [
+                                    leg.get("arrivalAirport", {}).get("code")
+                                    for leg in legs[:-1]
+                                    if leg.get("arrivalAirport", {}).get("code")
+                                ]
+                                stop_label = f" via {', '.join(stop_airports)}" if stop_airports else ""
+                                stops_str = f" ({len(legs)-1} scalo{stop_label})"
+                            
+                            direct_link = build_direct_airline_link(
+                                airline,
+                                actual_dep,
+                                actual_arr,
+                                date_from,
+                                query.adults,
+                                flight_num,
+                                is_direct=is_direct,
+                                vpn_country=deal_vpn
+                            )
+                            ctx = f"{date_from} | {actual_dep} -> {actual_arr}"
+                            
+                            deals.append(TravelDeal(
+                                id=offer.get("token", f"{date_from}_{actual_dep}_{actual_arr}_{flight_num}_{active_vpn}"),
+                                provider="Direct Carrier (0% Markup)",
+                                sub_provider=airline,
+                                deal_type="flight",
+                                trip_type="oneway",
+                                matrix_context=ctx,
+                                price_eur=float(price),
+                                required_vpn_country=deal_vpn,
+                                flight_number=f"{airline} {flight_num}{stops_str}",
+                                departure_time=depart_time,
+                                origin=actual_dep,
+                                destination=actual_arr,
+                                deep_link=direct_link
+                            ))
 
-                    except Exception as ex:
-                        print(f"Error parsing flight offer: {ex}")
+                        except Exception as ex:
+                            print(f"Error parsing flight offer: {ex}")
 
-                # Persist atomic legs for 24h to cut latency and API quota consumption across re-paired searches.
-                if redis_client and deals:
-                    try:
-                        serialized = json.dumps([d.model_dump() for d in deals])
-                        if hasattr(redis_client, 'setex'):
-                            redis_client.setex(leg_cache_key, 86400, serialized)
-                    except Exception as se:
-                        print(f"Redis leg save error: {se}")
+                    # Persist unfiltered legs for 24h so a tight budget query never poisons cache for broader searches.
+                    if redis_client and deals:
+                        try:
+                            serialized = json.dumps([d.model_dump() for d in deals])
+                            if hasattr(redis_client, 'setex'):
+                                redis_client.setex(leg_cache_key, 86400, serialized)
+                        except Exception as se:
+                            print(f"Redis leg save error: {se}")
 
-                return deals
-        except Exception as e:
-            # Capture up to 250 chars of the error body to diagnose 400 validation rejections from Booking Flights.
-            resp = getattr(e, 'response', None)
-            detail = f" | Body: {resp.text[:250]}" if resp is not None and hasattr(resp, 'text') else ""
-            print(f"Booking Flights API Error: {e}{detail}")
-            return []
+                    if query.max_price_eur:
+                        deals = [d for d in deals if d.price_eur <= query.max_price_eur]
+                    return deals
+            except Exception as e:
+                # Capture up to 250 chars of the error body to diagnose 400 validation rejections from Booking Flights.
+                resp = getattr(e, 'response', None)
+                detail = f" | Body: {resp.text[:250]}" if resp is not None and hasattr(resp, 'text') else ""
+                print(f"Booking Flights API Error: {e}{detail}")
+                return []
 
     async def fetch_skyscanner(
         self,
@@ -416,15 +431,6 @@ class FlightAdapter:
         redis_client=None,
         http_session: AsyncSession | None = None,
     ) -> list[TravelDeal]:
-        outbound_deals = await self._fetch_single_leg(
-            query.origin,
-            query.destination,
-            query.date_from,
-            query,
-            redis_client=redis_client,
-            http_session=http_session,
-        )
-
         if getattr(query, "trip_type", "ONEWAY") == "ROUND_TRIP":
             try:
                 start_dt = datetime.strptime(query.date_from, "%Y-%m-%d")
@@ -433,16 +439,33 @@ class FlightAdapter:
             except Exception:
                 ret_date = query.date_from
 
-            return_deals = await self._fetch_single_leg(
-                query.destination,
-                query.origin,
-                ret_date,
-                query,
-                redis_client=redis_client,
-                http_session=http_session,
+            outbound_deals, return_deals = await asyncio.gather(
+                self._fetch_single_leg(
+                    query.origin,
+                    query.destination,
+                    query.date_from,
+                    query,
+                    redis_client=redis_client,
+                    http_session=http_session,
+                ),
+                self._fetch_single_leg(
+                    query.destination,
+                    query.origin,
+                    ret_date,
+                    query,
+                    redis_client=redis_client,
+                    http_session=http_session,
+                ),
             )
-            
+
             from app.services.matrix import pair_round_trip_flights
             return pair_round_trip_flights(outbound_deals, return_deals, query)
-        
-        return outbound_deals
+
+        return await self._fetch_single_leg(
+            query.origin,
+            query.destination,
+            query.date_from,
+            query,
+            redis_client=redis_client,
+            http_session=http_session,
+        )
